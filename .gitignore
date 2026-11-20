@@ -1,0 +1,89 @@
+# Corpus data: media, transcripts, frames, vectors (ADR-0004). Never versioned.
+/data/
+/evals/golden/private/
+
+# Media
+*.mp4
+*.mkv
+*.webm
+*.mov
+*.avi
+*.m4v
+*.wav
+*.mp3
+*.m4a
+*.aac
+*.flac
+*.ogg
+*.opus
+
+# Transcripts and captions (synthetic fixtures are the only exception)
+*.srt
+*.vtt
+transcript.json
+!py/tests/fixtures/**/transcript.json
+
+# Frames sampled from video (synthetic fixtures are the only exception)
+frames/
+keyframes/
+!py/tests/fixtures/**/keyframes/
+
+# Index dumps and arrays (published as release artifacts, not in the repo)
+/seed/
+*.sql.gz
+*.dump
+*.npy
+*.npz
+
+# Model weights and caches
+models/
+weights/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.gguf
+.cache/
+
+# Secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.import_linter_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+mutants/
+.mutmut-cache
+
+# Node, Workers, web
+node_modules/
+dist/
+.wrangler/
+.vite/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
