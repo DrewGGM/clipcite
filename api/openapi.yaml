@@ -1,0 +1,200 @@
+openapi: 3.1.0
+info:
+  title: clipcite
+  version: 0.1.0
+  description: >-
+    Cited answers over recorded lectures. Every time is in seconds from the start of the
+    video. Every error uses the same envelope; no 200 carries an error.
+paths:
+  /v1/health:
+    get:
+      operationId: getHealth
+      summary: Service status and size of the index
+      responses:
+        "200":
+          description: The service is up and the index is reachable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/UpstreamUnavailable"
+  /v1/ask:
+    post:
+      operationId: ask
+      summary: Ask a question about one corpus
+      description: >-
+        Extractive mode only: the moments that match the question lexically, each with its
+        citation, and no drafted answer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AskRequest"
+      responses:
+        "200":
+          description: >-
+            Moments ranked by lexical score. `abstained` is true when no moment matches.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AskResponse"
+        "400":
+          description: >-
+            The body is over 4096 bytes, is not JSON, or has an invalid field;
+            `details.field` names it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: The corpus does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/UpstreamUnavailable"
+components:
+  responses:
+    Internal:
+      description: An unexpected failure inside the service.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    UpstreamUnavailable:
+      description: >-
+        The database could not be reached or a query failed. Opening the connection gives
+        up after 10 s.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, index_videos]
+      properties:
+        status:
+          const: ok
+        index_videos:
+          type: integer
+          minimum: 0
+          description: Videos loaded in the index, across all corpora.
+    AskRequest:
+      type: object
+      required: [question, corpus]
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Not blank. The limit counts code points.
+        corpus:
+          type: string
+          pattern: "^[a-z0-9-]+$"
+          description: Corpus slug.
+        video_id:
+          type: integer
+          minimum: 1
+          description: Restricts the search to this video.
+    AskResponse:
+      type: object
+      additionalProperties: false
+      required: [answer, citations, moments, abstained, degraded, trace_id, usage]
+      properties:
+        answer:
+          type: "null"
+          description: Extractive mode drafts no answer.
+        citations:
+          type: array
+          description: One per moment, in the same order as `moments`.
+          items:
+            $ref: "#/components/schemas/Citation"
+        moments:
+          type: array
+          maxItems: 8
+          items:
+            $ref: "#/components/schemas/MomentHit"
+        abstained:
+          type: boolean
+        degraded:
+          const: true
+          description: Always true in extractive mode.
+        trace_id:
+          type: string
+          description: Random UUID that identifies the request.
+        usage:
+          type: object
+          additionalProperties: false
+          required: [cost_usd, ms]
+          properties:
+            cost_usd:
+              const: 0
+            ms:
+              type: integer
+              minimum: 0
+              description: Time spent by the service on the request.
+    Citation:
+      type: object
+      additionalProperties: false
+      required:
+        [moment_id, video_slug, source_url, t_start_s, t_end_s, slide_idx, keyframe_key, deep_link]
+      properties:
+        moment_id:
+          type: integer
+        video_slug:
+          type: string
+        source_url:
+          type: [string, "null"]
+          description: Null for a private recording, which has no public source.
+        t_start_s:
+          type: number
+          minimum: 0
+        t_end_s:
+          type: number
+        slide_idx:
+          type: [integer, "null"]
+          minimum: 0
+        keyframe_key:
+          type: [string, "null"]
+        deep_link:
+          type: [string, "null"]
+          description: >-
+            `source_url` with the fragment `#t=<whole second of t_start_s>`; null when
+            `source_url` is null or is not an http or https URL.
+    MomentHit:
+      type: object
+      additionalProperties: false
+      required: [moment_id, text, score]
+      properties:
+        moment_id:
+          type: integer
+        text:
+          type: string
+          description: Corpus text; clients render it as text, never as HTML.
+        score:
+          type: number
+    ApiError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              enum: [VALIDATION_FAILED, NOT_FOUND, INTERNAL, UPSTREAM_UNAVAILABLE]
+            message:
+              type: string
+            details:
+              type: object

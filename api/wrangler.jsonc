@@ -2,5 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "clipcite",
   "main": "src/index.ts",
-  "compatibility_date": "2026-11-01"
+  "compatibility_date": "2026-11-01",
+  // The PostgreSQL driver (postgres) imports node:buffer and node:events.
+  "compatibility_flags": ["nodejs_compat"]
 }

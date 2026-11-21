@@ -19,5 +19,51 @@ services:
       timeout: 5s
       retries: 30
 
+  api:
+    build:
+      context: .
+      # Only manifests, lockfile and api sources enter the image: host node_modules hold
+      # Windows binaries of workerd that cannot run in the container.
+      dockerfile_inline: |
+        FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+        # workerd refuses to start without the system CA bundle, which the slim image lacks.
+        RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+          && rm -rf /var/lib/apt/lists/*
+        RUN npm install --global pnpm@11.17.0
+        WORKDIR /app
+        COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+        COPY api/package.json api/
+        COPY web/package.json web/
+        RUN pnpm install --frozen-lockfile --filter @clipcite/api
+        COPY api/wrangler.jsonc api/
+        COPY api/src api/src
+    working_dir: /app/api
+    command:
+      - pnpm
+      - exec
+      - wrangler
+      - dev
+      - --ip=0.0.0.0
+      - --port=8787
+      - --show-interactive-dev-session=false
+      - --var=CLIPCITE_DSN:postgresql://clipcite:clipcite@db:5432/clipcite
+    environment:
+      WRANGLER_SEND_METRICS: "false"
+    ports:
+      - "127.0.0.1:8787:8787"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # Healthy only once the Worker answers and reaches the database.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/v1/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
 volumes:
   db-data:
