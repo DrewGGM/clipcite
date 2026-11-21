@@ -135,6 +135,19 @@ describe("POST /v1/ask", () => {
   });
 });
 
+describe("POST /v1/ask slides", () => {
+  it("gives each citation the key and the text of the slide on screen", async () => {
+    const res = await ask({ question: "¿Qué es la matrícula?", corpus: "mini" });
+
+    const body = (await contractBody(res, "post", "/v1/ask")) as AskBody;
+    expect(body.citations[0]).toMatchObject({
+      slide_idx: 2,
+      keyframe_key: "mini/clase-01/keyframes/02.png",
+      slide_text: expect.stringMatching(/^Claves foráneas\n/) as unknown,
+    });
+  });
+});
+
 describe("POST /v1/ask errors", () => {
   it.each([
     ["an empty question", ""],

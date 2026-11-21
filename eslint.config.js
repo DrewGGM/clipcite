@@ -18,4 +18,20 @@ export default defineConfig(
       "max-lines-per-function": ["error", 50],
     },
   },
+  {
+    files: ["web/src/**/*.tsx"],
+    // Visible strings live in the catalogue web/src/i18n/es.ts (CONTRIBUTING.md, Convenciones).
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...[
+          "JSXText[value=/\\S/]",
+          ":matches(JSXElement, JSXFragment) > JSXExpressionContainer > :matches(Literal[value=/\\S/], TemplateLiteral)",
+          ":matches(JSXElement, JSXFragment) > JSXExpressionContainer :matches(ConditionalExpression, LogicalExpression) > :matches(Literal[value=/\\S/], TemplateLiteral)",
+          "JSXAttribute[name.name=/^(alt|aria-label|placeholder|title)$/] > Literal",
+          "JSXAttribute[name.name=/^(alt|aria-label|placeholder|title)$/] > JSXExpressionContainer > :matches(Literal, TemplateLiteral)",
+        ].map((selector) => ({ selector, message: "Take visible text from web/src/i18n/es.ts." })),
+      ],
+    },
+  },
 );

@@ -1,0 +1,85 @@
+/* Every pair of text and background colours here keeps a contrast of at least 4.5:1
+   (docs/testing-strategy.md, section 7). */
+:root {
+  --ink: #1b1b1f;
+  --paper: #ffffff;
+  --panel: #f3f4f6;
+  --link: #0b57d0;
+  --line: #6b7280;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--link);
+}
+
+.ask-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.ask input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.ask button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--link);
+  border-radius: 4px;
+  background: var(--link);
+  color: var(--paper);
+  font: inherit;
+}
+
+.player {
+  margin-top: 1rem;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+.citations {
+  padding: 0;
+  list-style: none;
+}
+
+.citation {
+  display: flex;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.citation p {
+  margin: 0.25rem 0 0;
+}
+
+.thumb {
+  flex: none;
+  width: 10rem;
+  height: auto;
+}

@@ -146,7 +146,15 @@ components:
       type: object
       additionalProperties: false
       required:
-        [moment_id, video_slug, source_url, t_start_s, t_end_s, slide_idx, keyframe_key, deep_link]
+        - moment_id
+        - video_slug
+        - source_url
+        - t_start_s
+        - t_end_s
+        - slide_idx
+        - keyframe_key
+        - slide_text
+        - deep_link
       properties:
         moment_id:
           type: integer
@@ -165,6 +173,11 @@ components:
           minimum: 0
         keyframe_key:
           type: [string, "null"]
+        slide_text:
+          type: [string, "null"]
+          description: >-
+            Text read from the slide on screen; null when the moment has no slide. Corpus
+            text; clients render it as text, never as HTML.
         deep_link:
           type: [string, "null"]
           description: >-

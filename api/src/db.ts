@@ -12,6 +12,7 @@ export interface LexicalHit {
   t_end_s: number;
   slide_idx: number | null;
   keyframe_key: string | null;
+  slide_text: string | null;
 }
 
 export interface LexicalScope {
@@ -76,7 +77,7 @@ function queries(sql: Sql): Db {
         SELECT m.id AS moment_id, m.text, ts_rank(m.tsv, query) AS score,
                v.slug AS video_slug, v.source_url,
                m.t_start_s::float8 AS t_start_s, m.t_end_s::float8 AS t_end_s,
-               s.idx AS slide_idx, s.keyframe_key
+               s.idx AS slide_idx, s.keyframe_key, s.ocr_text AS slide_text
         FROM websearch_to_tsquery('spanish', ${question}) AS query,
              moment AS m
              JOIN video AS v ON v.id = m.video_id

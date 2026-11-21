@@ -20,6 +20,7 @@ const foreignKey: LexicalHit = {
   t_end_s: 80,
   slide_idx: 2,
   keyframe_key: "mini/clase-01/keyframes/02.png",
+  slide_text: "Claves foráneas\nEnlazan una tabla con otra",
 };
 
 function fakeDb(overrides: Partial<Db> = {}): Db {
@@ -76,6 +77,7 @@ describe("POST /v1/ask results", () => {
           t_end_s: 80,
           slide_idx: 2,
           keyframe_key: "mini/clase-01/keyframes/02.png",
+          slide_text: foreignKey.slide_text,
           deep_link: "https://example.org/clipcite/mini/clase-01#t=58",
         },
       ],

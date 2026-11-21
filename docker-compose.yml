@@ -20,6 +20,8 @@ services:
       retries: 30
 
   api:
+    # Rebuilt on every `up`: the sources are copied into the image, not mounted.
+    pull_policy: build
     build:
       context: .
       # Only manifests, lockfile and api sources enter the image: host node_modules hold
@@ -64,6 +66,43 @@ services:
       interval: 3s
       timeout: 5s
       retries: 40
+
+  web:
+    pull_policy: build
+    build:
+      context: .
+      # Same reason as api: host node_modules hold Windows binaries (rolldown) for Vite.
+      dockerfile_inline: |
+        FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+        RUN npm install --global pnpm@11.17.0
+        WORKDIR /app
+        COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+        COPY api/package.json api/
+        COPY web/package.json web/
+        RUN pnpm install --frozen-lockfile --filter @clipcite/web
+        COPY web/index.html web/tsconfig.json web/vite.config.ts web/
+        COPY web/src web/src
+        # Keyframe keys are <corpus>/<video>/keyframes/<file>, the layout of the fixtures;
+        # Vite serves web/public at the root, so a key resolves under /thumbs/ (Q-5).
+        COPY py/tests/fixtures web/public/thumbs
+    working_dir: /app/web
+    command: [pnpm, exec, vite, --host=0.0.0.0, --port=5173, --strictPort]
+    environment:
+      CLIPCITE_API_URL: http://api:8787
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5173/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 3s
+      timeout: 5s
+      retries: 20
 
 volumes:
   db-data:

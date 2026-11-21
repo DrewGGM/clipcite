@@ -13,6 +13,8 @@ export interface Citation {
   t_end_s: number;
   slide_idx: number | null;
   keyframe_key: string | null;
+  // Alt text of the thumbnail in the web (docs/testing-strategy.md, section 7).
+  slide_text: string | null;
   deep_link: string | null;
 }
 
@@ -115,7 +117,8 @@ function isId(value: unknown): value is number {
 }
 
 function toCitation(hit: LexicalHit): Citation {
-  const { moment_id, video_slug, source_url, t_start_s, t_end_s, slide_idx, keyframe_key } = hit;
+  const { moment_id, video_slug, source_url, t_start_s, t_end_s } = hit;
+  const { slide_idx, keyframe_key, slide_text } = hit;
   return {
     moment_id,
     video_slug,
@@ -124,6 +127,7 @@ function toCitation(hit: LexicalHit): Citation {
     t_end_s,
     slide_idx,
     keyframe_key,
+    slide_text,
     deep_link: source_url === null ? null : deepLink(source_url, t_start_s),
   };
 }

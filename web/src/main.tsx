@@ -1,5 +1,12 @@
+/// <reference types="vite/client" />
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+
+import { App } from "./App";
+import { es } from "./i18n/es";
+import "./styles.css";
+
+document.title = es.title;
 
 const container = document.getElementById("root");
 if (container === null) {
@@ -8,8 +15,6 @@ if (container === null) {
 
 createRoot(container).render(
   <StrictMode>
-    <main>
-      <h1>clipcite</h1>
-    </main>
+    <App />
   </StrictMode>,
 );
