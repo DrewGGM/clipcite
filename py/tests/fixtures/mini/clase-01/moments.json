@@ -1,0 +1,37 @@
+[
+  {
+    "t_start_s": 0.0,
+    "t_end_s": 14.2,
+    "slide_idx": 0,
+    "text": "Hoy empezamos con el modelo relacional, que organiza los datos en tablas.",
+    "context_header": "Bases de datos — Modelo relacional — Modelo relacional"
+  },
+  {
+    "t_start_s": 14.2,
+    "t_end_s": 30.5,
+    "slide_idx": 0,
+    "text": "Cada tabla tiene filas y columnas; una fila describe un solo registro, por ejemplo un estudiante.",
+    "context_header": "Bases de datos — Modelo relacional — Modelo relacional"
+  },
+  {
+    "t_start_s": 30.5,
+    "t_end_s": 58.0,
+    "slide_idx": 1,
+    "text": "La clave primaria identifica cada fila. Dos filas nunca comparten el mismo valor de clave, como pasa con el código del estudiante.",
+    "context_header": "Bases de datos — Modelo relacional — Claves primarias"
+  },
+  {
+    "t_start_s": 58.0,
+    "t_end_s": 80.0,
+    "slide_idx": 2,
+    "text": "Una clave foránea guarda el valor de la clave primaria de otra tabla; así la matrícula apunta al estudiante y a la asignatura.",
+    "context_header": "Bases de datos — Modelo relacional — Claves foráneas"
+  },
+  {
+    "t_start_s": 80.0,
+    "t_end_s": 96.0,
+    "slide_idx": 0,
+    "text": "Para repasar: tablas, claves primarias y claves foráneas forman el esqueleto de cualquier esquema relacional.",
+    "context_header": "Bases de datos — Modelo relacional — Modelo relacional"
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "slug": "clase-01",
+  "corpus": "mini",
+  "visibility": "public",
+  "title": "Modelo relacional",
+  "source_url": "https://example.org/clipcite/mini/clase-01",
+  "license": "CC0-1.0",
+  "attribution": "clipcite, fixture sintético",
+  "duration_s": 96.0,
+  "content_sha256": "efa1995bd9def5dcef0a832121ce4ce1d69ad7b2e995430657c03510875f2f62"
+}

@@ -28,7 +28,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 ### M0 — Esqueleto andante
 - [x] T-001 Andamiaje del monorepo y comandos de validación
 - [x] T-002 Migración inicial y ejecutor de migraciones
-- [ ] T-003 Fixture sintético y carga de un paquete de video
+- [x] T-003 Fixture sintético y carga de un paquete de video
 - [ ] T-004 Servicio: salud y pregunta léxica extractiva
 - [ ] T-005 Web mínima: pregunta, cita y salto del reproductor
 - [ ] T-006 Harness mínimo con la suite `smoke`

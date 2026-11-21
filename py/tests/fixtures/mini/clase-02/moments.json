@@ -1,0 +1,37 @@
+[
+  {
+    "t_start_s": 0.0,
+    "t_end_s": 9.0,
+    "slide_idx": null,
+    "text": "Buenas tardes. Antes de proyectar las diapositivas, recordemos que la clase pasada vimos claves primarias y foráneas.",
+    "context_header": "Bases de datos — Normalización"
+  },
+  {
+    "t_start_s": 9.0,
+    "t_end_s": 25.0,
+    "slide_idx": 0,
+    "text": "La normalización reparte los datos en varias tablas para no repetir la misma información en muchas filas.",
+    "context_header": "Bases de datos — Normalización — Normalización"
+  },
+  {
+    "t_start_s": 25.0,
+    "t_end_s": 40.0,
+    "slide_idx": 0,
+    "text": "Si el teléfono de un profesor aparece en cien filas, cambiarlo obliga a editar las cien; eso es una anomalía de actualización.",
+    "context_header": "Bases de datos — Normalización — Normalización"
+  },
+  {
+    "t_start_s": 40.0,
+    "t_end_s": 62.5,
+    "slide_idx": 1,
+    "text": "La primera forma normal pide valores atómicos: una celda no guarda una lista de teléfonos, guarda uno solo.",
+    "context_header": "Bases de datos — Normalización — Primera forma normal"
+  },
+  {
+    "t_start_s": 62.5,
+    "t_end_s": 84.0,
+    "slide_idx": 2,
+    "text": "La segunda forma normal exige que cada atributo dependa de la clave completa y no solo de una parte de ella.",
+    "context_header": "Bases de datos — Normalización — Segunda forma normal"
+  }
+]

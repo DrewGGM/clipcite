@@ -1,0 +1,20 @@
+[
+  {
+    "idx": 0,
+    "keyframe": "keyframes/00.png",
+    "ocr_text": "Normalización\nEvitar datos repetidos",
+    "intervals": [[9.0, 40.0]]
+  },
+  {
+    "idx": 1,
+    "keyframe": "keyframes/01.png",
+    "ocr_text": "Primera forma normal\nValores atómicos en cada celda",
+    "intervals": [[40.0, 62.5]]
+  },
+  {
+    "idx": 2,
+    "keyframe": "keyframes/02.png",
+    "ocr_text": "Segunda forma normal\nDependencia de la clave completa\nSin dependencias parciales",
+    "intervals": [[62.5, 84.0]]
+  }
+]
