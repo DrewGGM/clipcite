@@ -4,5 +4,18 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   // The PostgreSQL driver (postgres) imports node:buffer and node:events.
-  "compatibility_flags": ["nodejs_compat"]
+  "compatibility_flags": ["nodejs_compat"],
+  "env": {
+    // The public demo, deployed by .github/workflows/deploy.yml as the Worker clipcite-demo.
+    // Only it serves the web build, so a plain `wrangler dev` (compose, integration test) runs
+    // without building the web first: wrangler refuses an assets directory that does not exist.
+    "demo": {
+      // The web build plus the mini keyframes under thumbs/ (Q-5). A path with no file reaches
+      // the Worker, which answers /v1/* and the JSON 404.
+      "assets": { "directory": "../web/dist" },
+      // The structured request lines of src/index.ts are the demo's logs. Invocation logs are
+      // off: they store each request's headers, the visitor's IP among them (TH-14).
+      "observability": { "enabled": true, "logs": { "invocation_logs": false } }
+    }
+  }
 }

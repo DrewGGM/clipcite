@@ -33,7 +33,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 - [x] T-005 Web mínima: pregunta, cita y salto del reproductor
 - [x] T-006 Harness mínimo con la suite `smoke`
 - [x] T-007 Integración continua
-- [ ] T-008 Despliegue del esqueleto y verificación diaria
+- [x] T-008 Despliegue del esqueleto y verificación diaria
 
 *Punto de control: una pregunta recorre web → servicio → base → respuesta con cita, en local y desplegada, medida por el harness y visible en registros.*
 

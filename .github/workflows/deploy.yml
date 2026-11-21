@@ -1,0 +1,116 @@
+# Deploys the demo once ci passes on main (docs/testing-strategy.md, section 6): migrations on the
+# hosted database, the mini fixture as its only corpus, the Worker with the web as static assets,
+# and the smoke suite against the public URL. Actions are pinned by commit SHA and checked by
+# scripts/check_ci_pins.py.
+#
+# Secrets of the `demo` environment: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
+# CLIPCITE_DEMO_DSN (the owner role, used only by the runner to migrate, load and check) and
+# CLIPCITE_DEMO_WORKER_DSN (a role that can only read, the one the Worker gets). Both carry
+# sslmode=verify-full. Repository variable: CLIPCITE_DEMO_URL. Q-4 and Q-5 in
+# docs/open-questions.md explain the choices.
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Two deploys never interleave their migrations; a newer one waits for the running one.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+defaults:
+  run:
+    # Explicit bash adds pipefail, so a failed command before a pipe fails the step.
+    shell: bash
+
+jobs:
+  deploy:
+    # workflow_run also fires for pull requests whose head branch is called main, forks included:
+    # only a green ci run of a push to this repository deploys.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: demo
+    env:
+      CLIPCITE_DEMO_URL: ${{ vars.CLIPCITE_DEMO_URL }}
+      UV_LOCKED: "1"
+      # The trust root of libpq for the hosted database. `system` would not do: psycopg-binary
+      # bundles its own OpenSSL, whose default store is not the runner's, while this bundle file
+      # works for it and for psql alike (Q-4). It is set here and not in the DSN because the
+      # Worker's DSN may carry nothing but sslmode, and both DSNs follow one rule.
+      PGSSLROOTCERT: /etc/ssl/certs/ca-certificates.crt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit ci tested, not whatever main points to by now.
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.11.19"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      # The database secret is not in the job environment, so install scripts never see it.
+      - name: Frozen install
+        run: uv sync --locked && pnpm install --frozen-lockfile
+
+      - name: Migrate the hosted database
+        env:
+          CLIPCITE_DSN: ${{ secrets.CLIPCITE_DEMO_DSN }}
+        run: uv run clipcite db migrate
+
+      - name: Load the mini corpus
+        env:
+          CLIPCITE_DSN: ${{ secrets.CLIPCITE_DEMO_DSN }}
+        run: |
+          uv run clipcite index load py/tests/fixtures/mini/clase-01
+          uv run clipcite index load py/tests/fixtures/mini/clase-02
+
+      - name: Check that mini is the only hosted corpus
+        # ADR-0004: the hosted database holds public corpora only, and until T-026 that is mini.
+        env:
+          CLIPCITE_DSN: ${{ secrets.CLIPCITE_DEMO_DSN }}
+        run: >-
+          test "$(psql "$CLIPCITE_DSN" -XtAc "SELECT string_agg(slug, ',' ORDER BY slug) FROM corpus")"
+          = mini
+
+      - name: Build the web with the mini keyframes
+        # A keyframe key is <corpus>/<video>/keyframes/<file>, the layout of the fixtures, and the
+        # web asks for it under /thumbs/ (Q-5). Only the images are copied, not the bundle files.
+        run: |
+          pnpm --filter web build
+          for dir in py/tests/fixtures/mini/*/keyframes; do
+            target="web/dist/thumbs/${dir#py/tests/fixtures/}"
+            mkdir -p "$target"
+            cp "$dir"/*.png "$target/"
+          done
+
+      - name: Deploy the Worker
+        working-directory: api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLIPCITE_DSN: ${{ secrets.CLIPCITE_DEMO_WORKER_DSN }}
+          WRANGLER_SEND_METRICS: "false"
+        # The DSN reaches wrangler as JSON on stdin and is stored as a secret of the Worker
+        # version being deployed; it is never written to disk.
+        run: >-
+          jq -n --arg dsn "$CLIPCITE_DSN" '{CLIPCITE_DSN: $dsn}'
+          | pnpm exec wrangler deploy --env demo --secrets-file /dev/stdin
+
+      - name: Smoke suite against the demo
+        run: uv run clipcite-eval run --suite smoke --target "$CLIPCITE_DEMO_URL" --gate

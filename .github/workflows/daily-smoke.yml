@@ -1,0 +1,59 @@
+# Daily check of the demo (docs/testing-strategy.md, section 6). The first request usually finds
+# the hosted database suspended, so it is timed and reported apart from the smoke suite, which
+# then runs warm. Either failing turns the run red in Actions, and GitHub emails a failed
+# scheduled run to whoever last changed the schedule. Actions are pinned by commit SHA.
+#
+# Repository variable: CLIPCITE_DEMO_URL. No secrets: it only calls the public URL.
+name: daily-smoke
+
+on:
+  schedule:
+    - cron: "23 11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Explicit bash adds pipefail, so a failed request before the pipe fails the step.
+    shell: bash
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CLIPCITE_DEMO_URL: ${{ vars.CLIPCITE_DEMO_URL }}
+      UV_LOCKED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.11.19"
+
+      - name: Frozen install
+        run: uv sync --locked
+
+      - name: First request with the database at rest
+        # /v1/health reads the database. It answers 503 when the database does not wake within
+        # the connect timeout of api/src/db.ts, and --fail turns that into a failed step.
+        run: >-
+          curl --fail --silent --show-error --output /dev/null --max-time 30
+          --write-out 'Primera consulta con la base en reposo: %{time_total} s\n'
+          "$CLIPCITE_DEMO_URL/v1/health"
+          | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The report records the command that produced it, so it is written under a path anyone can
+      # reuse and then copied to the run summary, also when the gate fails.
+      - name: Smoke suite
+        run: >-
+          uv run clipcite-eval run --suite smoke --target "$CLIPCITE_DEMO_URL" --gate
+          --report smoke-report.md
+
+      - name: Smoke report to the run summary
+        if: ${{ !cancelled() && hashFiles('smoke-report.md') != '' }}
+        run: cat smoke-report.md >> "$GITHUB_STEP_SUMMARY"
