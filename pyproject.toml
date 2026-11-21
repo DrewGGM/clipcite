@@ -7,17 +7,21 @@ license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "psycopg[binary]==3.3.9",
+    "pyyaml==6.0.3",
 ]
 
 [project.scripts]
 clipcite = "clipcite.cli:main"
+clipcite-eval = "clipcite.evals.cli:main"
 
 [dependency-groups]
 dev = [
+    "hypothesis==6.170.14",
     "import-linter==2.16",
     "mypy==2.4.1",
     "pytest==9.2.0",
     "ruff==0.17.5",
+    "types-pyyaml==6.0.12.20261030",
 ]
 
 [build-system]

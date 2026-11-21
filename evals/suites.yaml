@@ -1,0 +1,11 @@
+# Evaluation suites for `clipcite-eval run --suite <name>`. `file` is relative to this file;
+# `corpus` is the slug every question is asked against. Each metric under `gate` must reach
+# at least its value, or `--gate` exits non-zero.
+suites:
+  smoke:
+    file: golden/smoke.jsonl
+    corpus: mini
+    gate:
+      # The three questions share terms with exactly one moment of the fixture: anything
+      # below a perfect score is a broken path from question to citation, not a ranking issue.
+      recall_at_1: 1.0

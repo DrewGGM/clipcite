@@ -31,7 +31,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 - [x] T-003 Fixture sintético y carga de un paquete de video
 - [x] T-004 Servicio: salud y pregunta léxica extractiva
 - [x] T-005 Web mínima: pregunta, cita y salto del reproductor
-- [ ] T-006 Harness mínimo con la suite `smoke`
+- [x] T-006 Harness mínimo con la suite `smoke`
 - [ ] T-007 Integración continua
 - [ ] T-008 Despliegue del esqueleto y verificación diaria
 
