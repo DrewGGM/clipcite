@@ -1,0 +1,18 @@
+{
+  "name": "@clipcite/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "hono": "4.13.18"
+  },
+  "devDependencies": {
+    "vitest": "5.1.0",
+    "wrangler": "4.162.0"
+  }
+}

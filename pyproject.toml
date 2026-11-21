@@ -1,0 +1,98 @@
+[project]
+name = "clipcite"
+version = "0.1.0"
+description = "Cited answers over recorded lectures: indexing pipeline, evaluation lab and harness."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[project.scripts]
+clipcite = "clipcite.cli:main"
+
+[dependency-groups]
+dev = [
+    "import-linter==2.16",
+    "mypy==2.4.1",
+    "pytest==9.2.0",
+    "ruff==0.17.5",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.19,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = "py"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["py"]
+
+[tool.ruff.lint]
+# S includes S608, the lint rule on SQL built from strings (docs/security-baseline.md).
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "S", "T20", "C90", "PLR0915", "PLR1702"]
+# PLR1702 (nesting depth) is still a preview rule; only explicitly selected preview rules turn on.
+preview = true
+explicit-preview-rules = true
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-statements = 50
+max-nested-blocks = 3
+
+[tool.ruff.lint.per-file-ignores]
+"py/tests/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "py"
+explicit_package_bases = true
+warn_redundant_casts = true
+
+# Strict typing where a silent type error falsifies published numbers (docs/testing-strategy.md, section 5).
+[[tool.mypy.overrides]]
+module = ["clipcite.align.*", "clipcite.evals.*", "clipcite.providers.*"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+disallow_any_generics = true
+disallow_subclassing_any = true
+warn_return_any = true
+no_implicit_reexport = true
+strict_equality = true
+
+[tool.pytest.ini_options]
+testpaths = ["py/tests"]
+addopts = ["--strict-markers", "--import-mode=importlib"]
+markers = [
+    "gpu: needs the local 8 GB GPU",
+    "integration: needs the PostgreSQL service from docker compose",
+    "live: calls a real provider and needs its key",
+]
+
+[tool.importlinter]
+root_packages = ["clipcite"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Alignment and metrics stay free of providers, ingest and network I/O"
+type = "forbidden"
+source_modules = ["clipcite.align", "clipcite.evals.metrics"]
+forbidden_modules = [
+    "clipcite.providers",
+    "clipcite.ingest",
+    "socket",
+    "ssl",
+    "http",
+    "urllib",
+    "urllib3",
+    "requests",
+    "httpx",
+    "aiohttp",
+    "psycopg",
+]

@@ -1,0 +1,11 @@
+packages:
+  - api
+  - web
+
+# Only these dependencies may run install scripts: both place their native binary (wrangler, vite).
+allowBuilds:
+  esbuild: true
+  workerd: true
+
+# A Node outside "engines" in package.json stops install and every script.
+engineStrict: true

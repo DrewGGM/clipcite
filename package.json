@@ -1,0 +1,19 @@
+{
+  "name": "clipcite",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.17.0",
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
+  "scripts": {
+    "check": "uv run ruff check . && uv run ruff format --check . && uv run mypy py && pnpm -r lint && pnpm -r typecheck && uv run lint-imports && uv run python scripts/check_no_media.py",
+    "test": "uv run pytest -m \"not gpu and not integration and not live\" && pnpm -r test"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2"
+  }
+}

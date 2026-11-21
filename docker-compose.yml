@@ -1,0 +1,23 @@
+services:
+  db:
+    # pgvector 0.8 on PostgreSQL 17, pinned by digest (docs/security-baseline.md, section 8).
+    image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    environment:
+      POSTGRES_USER: clipcite
+      # Local development only: the port is published on loopback, never on the network.
+      POSTGRES_PASSWORD: clipcite
+      POSTGRES_DB: clipcite
+    ports:
+      # CLIPCITE_DB_PORT (from .env) moves the host side when a native PostgreSQL holds 5432.
+      - "127.0.0.1:${CLIPCITE_DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the first-run init server listens only on the socket and would pass too early.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U clipcite -d clipcite"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  db-data:

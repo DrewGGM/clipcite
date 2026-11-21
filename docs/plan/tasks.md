@@ -26,7 +26,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 ## Índice
 
 ### M0 — Esqueleto andante
-- [ ] T-001 Andamiaje del monorepo y comandos de validación
+- [x] T-001 Andamiaje del monorepo y comandos de validación
 - [ ] T-002 Migración inicial y ejecutor de migraciones
 - [ ] T-003 Fixture sintético y carga de un paquete de video
 - [ ] T-004 Servicio: salud y pregunta léxica extractiva
