@@ -40,7 +40,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 ### M1 — Supuesto más riesgoso: la alineación
 - [x] T-009 Etapa de transcripción con tiempos por palabra
 - [x] T-010 Detección de cambios de diapositiva
-- [ ] T-011 Constructor de momentos
+- [x] T-011 Constructor de momentos
 - [ ] T-012 Texto y fotograma clave de cada diapositiva
 - [ ] T-013 Manifiesto del corpus público y compuerta de licencias
 - [ ] T-014 Herramienta de etiquetado
