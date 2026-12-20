@@ -6,7 +6,6 @@ import inspect
 import json
 import logging
 import os
-import re
 import sys
 import time
 import wave
@@ -20,8 +19,16 @@ import av
 from PIL import Image
 
 from clipcite.align import boundaries, moments
+from clipcite.corpus.manifest import check_manifest
 from clipcite.db.migrate import apply_migrations
-from clipcite.index.bundle import VISIBILITIES, BundleError, BundleSlide, VideoMeta, read_bundle
+from clipcite.index.bundle import (
+    SLUG,
+    VISIBILITIES,
+    BundleError,
+    BundleSlide,
+    VideoMeta,
+    read_bundle,
+)
 from clipcite.index.load import load_video
 from clipcite.ingest import bundle_writer
 from clipcite.ingest.asr import ASR_VERSION, Segment, Word, transcribe, write_transcript
@@ -40,8 +47,6 @@ from clipcite.ingest.slides import (
 )
 
 DATA_DIR = Path("data")
-# Corpus and video slugs become directories under data/, so no separators or dot segments.
-_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _RECORD_FIELDS = frozenset(vars(logging.LogRecord("", 0, "", 0, "", None, None)))
 
 Stage = tuple[str, str, Path, Callable[[Path], object]]
@@ -94,10 +99,21 @@ def _load(args: argparse.Namespace) -> int:
     return 0
 
 
+def _corpus_check(args: argparse.Namespace) -> int:
+    problems = check_manifest(args.manifest)
+    for problem in problems:
+        sys.stderr.write(f"clipcite: {problem}\n")
+    if problems:
+        return 1
+    sys.stdout.write(f"{args.manifest}: every entry passes the license gate\n")
+    return 0
+
+
 def _prepare(media: Path, corpus: str) -> tuple[Path, str] | int:
     """The video's working directory and fingerprint, or the exit code of a bad call."""
-    if not _SLUG.fullmatch(corpus) or not _SLUG.fullmatch(media.stem):
-        sys.stderr.write("clipcite: corpus and video file name must be slugs ([a-z0-9-])\n")
+    # Corpus and video slugs become directories under data/.
+    if not SLUG.fullmatch(corpus) or not SLUG.fullmatch(media.stem):
+        sys.stderr.write(f"clipcite: corpus and video file name must match {SLUG.pattern}\n")
         return 2
     if not media.is_file():
         sys.stderr.write(f"clipcite: no such file {media}\n")
@@ -314,6 +330,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     load = index_commands.add_parser("load", help="load a video bundle, replacing earlier loads")
     load.add_argument("bundle_dir", type=Path, help="directory with video.json, slides.json, ...")
     load.set_defaults(run=_load)
+    corpus_commands = commands.add_parser("corpus", help="check corpus manifests").add_subparsers(
+        dest="corpus_command", required=True
+    )
+    corpus_check = corpus_commands.add_parser("check", help="run the license gate on a manifest")
+    corpus_check.add_argument("manifest", type=Path, help="path to a corpus manifest")
+    corpus_check.set_defaults(run=_corpus_check)
     ingest_commands = commands.add_parser("ingest", help="run indexing stages").add_subparsers(
         dest="ingest_command", required=True
     )

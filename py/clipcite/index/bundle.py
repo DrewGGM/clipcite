@@ -30,7 +30,7 @@ SLIDE_KEYS = frozenset({"idx", "keyframe", "ocr_text", "intervals"})
 MOMENT_KEYS = frozenset({"t_start_s", "t_end_s", "slide_idx", "text", "context_header"})
 VISIBILITIES = ("public", "private")
 # Slugs become segments of thumbnail keys, so they cannot carry separators or dot segments.
-_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 # Raster formats only: an SVG thumbnail could carry script.
 _KEYFRAME = re.compile(r"keyframes/[A-Za-z0-9_-]+\.(?:png|jpg|jpeg|webp)")
@@ -159,8 +159,8 @@ def _video(value: object) -> VideoMeta:
     if duration_s <= 0:
         raise BundleError("video.json.duration_s: expected a positive number")
     return VideoMeta(
-        slug=_matching(raw["slug"], _SLUG, "a slug", "video.json.slug"),
-        corpus=_matching(raw["corpus"], _SLUG, "a slug", "video.json.corpus"),
+        slug=_matching(raw["slug"], SLUG, "a slug", "video.json.slug"),
+        corpus=_matching(raw["corpus"], SLUG, "a slug", "video.json.corpus"),
         visibility=visibility,
         title=_text(raw["title"], "video.json.title"),
         source_url=_optional_text(raw["source_url"], "video.json.source_url"),

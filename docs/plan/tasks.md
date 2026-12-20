@@ -42,7 +42,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 - [x] T-010 Detección de cambios de diapositiva
 - [x] T-011 Constructor de momentos
 - [x] T-012 Texto y fotograma clave de cada diapositiva
-- [ ] T-013 Manifiesto del corpus público y compuerta de licencias
+- [x] T-013 Manifiesto del corpus público y compuerta de licencias
 - [ ] T-014 Herramienta de etiquetado
 - [ ] T-015 Piloto de alineación con veredicto `datos`
 

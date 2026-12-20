@@ -1,0 +1,31 @@
+# Videos of the public corpus (slug `public`). Each one must be indexed only after
+# `uv run clipcite corpus check corpora/public/manifest.yaml` passes (ADR-0004);
+# corpora/README.md says how each field was verified.
+videos:
+  - slug: tema-3-3
+    course: Curso de Almacenamiento de Energía
+    title: Tema 3.3. Mercados
+    source_url: https://zenodo.org/records/14186154/files/Tema3_3_Mercados.mp4
+    license: CC-BY-4.0
+    attribution: &energia Alejandro Datas (Universidad Politécnica de Madrid), «Curso de Almacenamiento de Energía», Zenodo, 2024, doi:10.5281/zenodo.14186154, CC BY 4.0
+    license_evidence: &energia-evidence https://zenodo.org/api/records/14186154 → metadata.license.id = cc-by-4.0, metadata.language = spa
+    checked_on: 2026-12-20
+    duration_s: 708.714
+  - slug: tema-3-4
+    course: Curso de Almacenamiento de Energía
+    title: Tema 3.4. Sistemas mecánicos
+    source_url: https://zenodo.org/records/14186154/files/Tema3_4_Sistemas_Mecanicos.mp4
+    license: CC-BY-4.0
+    attribution: *energia
+    license_evidence: *energia-evidence
+    checked_on: 2026-12-20
+    duration_s: 900.082
+  - slug: tema-3-7
+    course: Curso de Almacenamiento de Energía
+    title: Tema 3.7. Sistemas eléctricos
+    source_url: https://zenodo.org/records/14186154/files/Tema3_7_Sistemas_Electricos.mp4
+    license: CC-BY-4.0
+    attribution: *energia
+    license_evidence: *energia-evidence
+    checked_on: 2026-12-20
+    duration_s: 546.794
