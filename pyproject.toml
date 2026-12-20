@@ -9,6 +9,7 @@ dependencies = [
     "av==18.1.0",
     "faster-whisper==1.2.1",
     "nvidia-cublas-cu12==12.9.2.10 ; sys_platform == 'win32'",
+    "pillow==13.0.0",
     "psycopg[binary]==3.3.9",
     "pyyaml==6.0.3",
 ]
@@ -96,12 +97,21 @@ root_packages = ["clipcite"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Alignment and metrics stay free of providers, ingest and network I/O"
+name = "Alignment and metrics stay free of providers, ingest, disk, media and network I/O"
 type = "forbidden"
 source_modules = ["clipcite.align", "clipcite.evals.metrics"]
 forbidden_modules = [
     "clipcite.providers",
     "clipcite.ingest",
+    "os",
+    "io",
+    "pathlib",
+    "shutil",
+    "tempfile",
+    "subprocess",
+    "wave",
+    "av",
+    "PIL",
     "socket",
     "ssl",
     "http",
