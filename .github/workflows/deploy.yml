@@ -32,8 +32,10 @@ defaults:
 jobs:
   deploy:
     # workflow_run also fires for pull requests whose head branch is called main, forks included:
-    # only a green ci run of a push to this repository deploys.
+    # only a green ci run of a push to this repository deploys. Until the owner creates the demo
+    # and sets CLIPCITE_DEMO_URL, the job is skipped instead of failing on missing secrets.
     if: >-
+      vars.CLIPCITE_DEMO_URL != '' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository

@@ -21,6 +21,8 @@ defaults:
 
 jobs:
   smoke:
+    # Skipped, not red, until the owner deploys the demo and sets CLIPCITE_DEMO_URL.
+    if: vars.CLIPCITE_DEMO_URL != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
