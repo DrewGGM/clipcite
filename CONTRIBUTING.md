@@ -10,6 +10,7 @@ Hasta que T-001 cierre, los comandos de abajo son el contrato de lo que esa tare
 - Python 3.12 gestionado con uv; Node con pnpm. Las versiones exactas quedan fijadas en `pyproject.toml` y en `engines` de `package.json` (T-001).
 - Docker con Compose, para PostgreSQL con pgvector.
 - GPU de 8 GB solo para las pruebas `gpu` y para indexar video real.
+- Tesseract 5 con los datos de español, para la etapa de OCR y sus pruebas (también las de `pnpm test`). En Ubuntu, `apt install tesseract-ocr tesseract-ocr-spa`. En Windows, `winget install UB-Mannheim.TesseractOCR`, que instala solo inglés: hay que copiar `spa.traineddata` de [tessdata_fast 4.1.0](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) a `C:\Program Files\Tesseract-OCR\tessdata\`. El instalador no lo añade a `PATH`; la etapa lo busca también en esa carpeta.
 - Variables de entorno en `.env`, copiado de `.env.example`. `CLIPCITE_DSN` apunta a la base local. `.env` nunca se versiona.
 
 ## Comandos
@@ -25,6 +26,7 @@ Hasta que T-001 cierre, los comandos de abajo son el contrato de lo que esa tare
 | Pruebas con proveedor real y clave | `uv run pytest -m live` |
 | Levantar todo en local | `docker compose up -d --wait` |
 | Aplicar migraciones | `uv run clipcite db migrate` |
+| Indexar un video en `data/<corpus>/<video>/` | `uv run clipcite ingest all <video> --corpus <slug> --course <título> --title <título> --visibility public\|private [--source-url <url> --license <id> --attribution <texto>]` |
 | Cargar un paquete de video | `uv run clipcite index load <dir>` |
 | Comprobar el manifiesto del corpus público | `uv run clipcite corpus check corpora/public/manifest.yaml` |
 | Validar un conjunto dorado | `uv run clipcite-eval validate <archivo>` |

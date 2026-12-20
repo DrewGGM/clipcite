@@ -1,29 +1,50 @@
 """Entry point of the `clipcite` command."""
 
 import argparse
+import hashlib
+import inspect
 import json
 import logging
 import os
 import re
 import sys
 import time
+import wave
 from collections.abc import Callable, Sequence
 from importlib.metadata import version
 from pathlib import Path
+from types import ModuleType
+from typing import Any
 
 import av
+from PIL import Image
 
+from clipcite.align import boundaries, moments
 from clipcite.db.migrate import apply_migrations
-from clipcite.index.bundle import BundleError
+from clipcite.index.bundle import VISIBILITIES, BundleError, BundleSlide, VideoMeta, read_bundle
 from clipcite.index.load import load_video
-from clipcite.ingest.asr import ASR_VERSION, transcribe, write_transcript
+from clipcite.ingest import bundle_writer
+from clipcite.ingest.asr import ASR_VERSION, Segment, Word, transcribe, write_transcript
 from clipcite.ingest.audio import AUDIO_VERSION, extract_audio
+from clipcite.ingest.bundle_writer import write_bundle
 from clipcite.ingest.cache import file_sha256, run_stage
+from clipcite.ingest.ocr import OCR_LANG, ocr_slide, ocr_version
+from clipcite.ingest.slides import (
+    FPS,
+    KEYFRAMES_VERSION,
+    SCREEN_VERSION,
+    keyframe_numbers,
+    keyframe_path,
+    save_keyframes,
+    scan_screen,
+)
 
 DATA_DIR = Path("data")
 # Corpus and video slugs become directories under data/, so no separators or dot segments.
 _SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _RECORD_FIELDS = frozenset(vars(logging.LogRecord("", 0, "", 0, "", None, None)))
+
+Stage = tuple[str, str, Path, Callable[[Path], object]]
 
 log = logging.getLogger("clipcite")
 
@@ -73,21 +94,25 @@ def _load(args: argparse.Namespace) -> int:
     return 0
 
 
-def _ingest_asr(args: argparse.Namespace) -> int:
-    media: Path = args.video
-    if not _SLUG.fullmatch(args.corpus) or not _SLUG.fullmatch(media.stem):
+def _prepare(media: Path, corpus: str) -> tuple[Path, str] | int:
+    """The video's working directory and fingerprint, or the exit code of a bad call."""
+    if not _SLUG.fullmatch(corpus) or not _SLUG.fullmatch(media.stem):
         sys.stderr.write("clipcite: corpus and video file name must be slugs ([a-z0-9-])\n")
         return 2
     if not media.is_file():
         sys.stderr.write(f"clipcite: no such file {media}\n")
         return 2
-    workdir = DATA_DIR / args.corpus / media.stem
+    workdir = DATA_DIR / corpus / media.stem
     try:
         workdir.mkdir(parents=True, exist_ok=True)
         video_sha = file_sha256(media)
     except OSError as error:
         log.error("stage_failed", extra={"stage": "fingerprint", "error": type(error).__name__})
         return 1
+    return workdir, video_sha
+
+
+def _speech_stages(media: Path, workdir: Path, video_sha: str) -> list[Stage]:
     audio = workdir / "audio.wav"
 
     def build_transcript(out: Path) -> None:
@@ -95,15 +120,152 @@ def _ingest_asr(args: argparse.Namespace) -> int:
         write_transcript(out, transcript)
         log.info("transcribed", extra={"video": video_sha[:12], "words": len(transcript.words)})
 
-    stages: list[tuple[str, str, Path, Callable[[Path], object]]] = [
+    return [
         ("audio", AUDIO_VERSION, audio, lambda out: extract_audio(media, out)),
         # The transcript is made from audio.wav, so a new audio version re-transcribes too.
         ("asr", f"{ASR_VERSION}+{AUDIO_VERSION}", workdir / "transcript.json", build_transcript),
     ]
+
+
+def _run_stages(video_sha: str, stages: Sequence[Stage]) -> int:
     for stage, stage_version, out, build in stages:
         if not _timed_stage(video_sha, stage, stage_version, out, build):
             return 1
     return 0
+
+
+def _ingest_asr(args: argparse.Namespace) -> int:
+    prepared = _prepare(args.video, args.corpus)
+    if isinstance(prepared, int):
+        return prepared
+    workdir, video_sha = prepared
+    return _run_stages(video_sha, _speech_stages(args.video, workdir, video_sha))
+
+
+def _source_digest(*modules: ModuleType) -> str:
+    """The boundary, moment and bundle rules, and the duration and slide assembly in this module,
+    have no version number of their own: any change to their source makes a new stage version."""
+    digest = hashlib.sha256()
+    for module in modules:
+        digest.update(inspect.getsource(module).encode("utf-8"))
+    return digest.hexdigest()[:16]
+
+
+def _read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _write_json(path: Path, value: object) -> None:
+    path.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+
+
+def _slide_intervals(workdir: Path) -> tuple[list[float], list[tuple[float, float]], float]:
+    """Frame times, slide intervals and duration of the video. The duration is the longer of
+    the audio and the sampled screen, so every word and every interval fits in it."""
+    screen = _read_json(workdir / "screen.json")
+    times: list[float] = screen["times"]
+    with wave.open(str(workdir / "audio.wav")) as wav:
+        duration_s = max(wav.getnframes() / wav.getframerate(), times[-1])
+    found = boundaries.detect_boundaries(screen["distances"], FPS)
+    return times, boundaries.intervals_from_boundaries(found, duration_s), duration_s
+
+
+def _slide_stages(media: Path, workdir: Path) -> list[Stage]:
+    def build_screen(out: Path) -> None:
+        times, distances = scan_screen(media)
+        _write_json(out, {"times": times, "distances": distances})
+
+    def build_keyframes(out: Path) -> None:
+        # The old bundle points at the keyframes about to be replaced; without video.json it is
+        # no bundle until the bundle stage writes the new one.
+        (workdir / "video.json").unlink(missing_ok=True)
+        times, intervals, _ = _slide_intervals(workdir)
+        save_keyframes(media, keyframe_numbers(times, intervals), out.parent)
+
+    def build_ocr(out: Path) -> None:
+        _, intervals, _ = _slide_intervals(workdir)
+        texts = []
+        for idx in range(len(intervals)):
+            with Image.open(workdir / keyframe_path(idx)) as image:
+                texts.append(ocr_slide(image, OCR_LANG))
+        _write_json(out, texts)
+
+    keyframes_version = f"{KEYFRAMES_VERSION}+{SCREEN_VERSION}+{_source_digest(boundaries)}"
+    return [
+        ("screen", SCREEN_VERSION, workdir / "screen.json", build_screen),
+        ("keyframes", keyframes_version, workdir / "keyframes", build_keyframes),
+        (
+            "ocr",
+            f"{ocr_version(OCR_LANG)}+{keyframes_version}",
+            workdir / "ocr.json",
+            build_ocr,
+        ),
+    ]
+
+
+def _video_meta(args: argparse.Namespace, video_sha: str, duration_s: float) -> VideoMeta:
+    return VideoMeta(
+        slug=args.video.stem,
+        corpus=args.corpus,
+        visibility=args.visibility,
+        title=args.title,
+        source_url=args.source_url,
+        license=args.license,
+        attribution=args.attribution,
+        duration_s=duration_s,
+        content_sha256=video_sha,
+    )
+
+
+def _bundle_stage(args: argparse.Namespace, workdir: Path, video_sha: str, after: str) -> Stage:
+    """The bundle is remade when an earlier stage, a rule or the metadata on the command line
+    changes; `after` is the version of every stage it reads."""
+
+    def build_bundle(out: Path) -> None:
+        times, intervals, duration_s = _slide_intervals(workdir)
+        transcript = _read_json(workdir / "transcript.json")
+        words = [Word(**word) for word in transcript["words"]]
+        segments = [Segment(**segment) for segment in transcript["segments"]]
+        texts: list[str] = _read_json(workdir / "ocr.json")
+        slides = [
+            BundleSlide(idx, keyframe_path(idx), texts[idx], (interval,))
+            for idx, interval in enumerate(intervals)
+        ]
+        found = moments.build_moments(words, segments, intervals)
+        write_bundle(
+            out.parent, _video_meta(args, video_sha, duration_s), slides, found, args.course
+        )
+        # A bundle the loader would refuse (a transcript of instant words only gives a moment
+        # with no duration) fails here, where the stage reports it, not at load time.
+        read_bundle(out.parent)
+
+    meta = [
+        args.course,
+        args.title,
+        args.visibility,
+        args.source_url,
+        args.license,
+        args.attribution,
+    ]
+    meta_digest = hashlib.sha256(json.dumps(meta).encode("utf-8")).hexdigest()[:16]
+    rules = _source_digest(moments, bundle_writer, sys.modules[__name__])
+    return ("bundle", f"{rules}:{meta_digest}+{after}", workdir / "video.json", build_bundle)
+
+
+def _ingest_all(args: argparse.Namespace) -> int:
+    prepared = _prepare(args.video, args.corpus)
+    if isinstance(prepared, int):
+        return prepared
+    workdir, video_sha = prepared
+    try:
+        stages = _speech_stages(args.video, workdir, video_sha) + _slide_stages(args.video, workdir)
+        after = "+".join(stage_version for _, stage_version, _, _ in stages)
+        stages.append(_bundle_stage(args, workdir, video_sha, after))
+    # Stage versions read the OCR engine's version and the source of the rule modules.
+    except (OSError, RuntimeError) as error:
+        log.error("stage_failed", extra={"stage": "versions", "error": type(error).__name__})
+        return 1
+    return _run_stages(video_sha, stages)
 
 
 def _timed_stage(
@@ -159,6 +321,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     asr.add_argument("video", type=Path, help="media file; its name without extension is the slug")
     asr.add_argument("--corpus", required=True, help="corpus slug")
     asr.set_defaults(run=_ingest_asr)
+    everything = ingest_commands.add_parser(
+        "all", help="run every stage and write the bundle to data/<corpus>/<video>/"
+    )
+    everything.add_argument(
+        "video", type=Path, help="media file; its name without extension is the slug"
+    )
+    everything.add_argument("--corpus", required=True, help="corpus slug")
+    everything.add_argument("--course", required=True, help="course title, for context headers")
+    everything.add_argument("--title", required=True, help="title of this lecture")
+    everything.add_argument("--visibility", required=True, choices=VISIBILITIES)
+    everything.add_argument("--source-url", help="public page of the video")
+    everything.add_argument("--license", help="license identifier, such as CC-BY-4.0")
+    everything.add_argument("--attribution", help="attribution the license asks for")
+    everything.set_defaults(run=_ingest_all)
     args = parser.parse_args(argv)
     result: int = args.run(args)
     return result

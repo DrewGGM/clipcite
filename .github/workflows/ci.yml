@@ -47,6 +47,12 @@ jobs:
       - name: Frozen install
         run: uv sync --locked && pnpm install --frozen-lockfile
 
+      - name: OCR engine
+        # The OCR stage calls the system's Tesseract with the Spanish language data (T-012).
+        run: >-
+          sudo apt-get update -qq &&
+          sudo apt-get install -y -qq --no-install-recommends tesseract-ocr tesseract-ocr-spa
+
       - name: Action pins
         run: uv run python scripts/check_ci_pins.py .github/workflows
 

@@ -1,11 +1,9 @@
 import importlib.util
 import json
-import os
 import re
 import shutil
-import uuid
 import zlib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -13,10 +11,8 @@ from typing import Any
 import psycopg
 import pytest
 from psycopg import sql
-from psycopg.conninfo import make_conninfo
 
 from clipcite.cli import main
-from clipcite.db.migrate import apply_migrations
 from clipcite.index.bundle import Bundle, BundleError, read_bundle
 from clipcite.index.load import load_video
 
@@ -24,22 +20,6 @@ MINI = Path(__file__).resolve().parents[1] / "fixtures" / "mini"
 BUNDLES = ["clase-01", "clase-02"]
 INDEX_TABLES = ["corpus", "video", "slide", "slide_interval", "moment"]
 BundleEdit = Callable[[Path], object]
-
-
-@pytest.fixture
-def index_dsn() -> Iterator[str]:
-    """A throwaway migrated database on the compose service, dropped after the test."""
-    admin_dsn = os.environ["CLIPCITE_DSN"]
-    name = f"test_load_{uuid.uuid4().hex[:12]}"
-    with psycopg.connect(admin_dsn, autocommit=True) as admin:
-        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
-    try:
-        dsn = make_conninfo(admin_dsn, dbname=name)
-        apply_migrations(dsn)
-        yield dsn
-    finally:
-        with psycopg.connect(admin_dsn, autocommit=True) as admin:
-            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
 def _copy(tmp_path: Path, name: str = "clase-01") -> Path:

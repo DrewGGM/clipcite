@@ -1,32 +1,14 @@
-import os
-import uuid
-from collections.abc import Iterator
 from pathlib import Path
 
 import psycopg
 import pytest
-from psycopg import errors, sql
-from psycopg.conninfo import make_conninfo
+from psycopg import errors
 
 from clipcite.cli import main
 from clipcite.db import migrate
 from clipcite.db.migrate import apply_migrations
 
 CORE_TABLES = {"corpus", "video", "slide", "slide_interval", "moment", "schema_migrations"}
-
-
-@pytest.fixture
-def empty_dsn() -> Iterator[str]:
-    """A throwaway database on the compose service, dropped after the test."""
-    admin_dsn = os.environ["CLIPCITE_DSN"]
-    name = f"test_migrate_{uuid.uuid4().hex[:12]}"
-    with psycopg.connect(admin_dsn, autocommit=True) as admin:
-        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
-    try:
-        yield make_conninfo(admin_dsn, dbname=name)
-    finally:
-        with psycopg.connect(admin_dsn, autocommit=True) as admin:
-            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
 def _tables(dsn: str) -> set[str]:
