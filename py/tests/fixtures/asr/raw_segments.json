@@ -1,0 +1,46 @@
+{
+  "_note": "Synthetic raw output in the shape faster-whisper returns, with invented Spanish text and the defects the normalizer must repair: a negative start, a word that ends before it starts, words out of order, an empty word, a probability above 1 and times past the end of a 30 s video.",
+  "duration_s": 30.0,
+  "segments": [
+    {
+      "start": -0.12,
+      "end": 4.1,
+      "text": " Hoy vemos la pila.",
+      "words": [
+        {"word": " Hoy", "start": -0.12, "end": 0.4, "probability": 0.98},
+        {"word": " vemos", "start": 0.4, "end": 0.9, "probability": 0.97},
+        {"word": " la", "start": 0.9, "end": 1.1, "probability": 1.02},
+        {"word": " pila.", "start": 1.1, "end": 1.6, "probability": 0.95}
+      ]
+    },
+    {
+      "start": 4.5,
+      "end": 12.0,
+      "text": " Una pila apila elementos.",
+      "words": [
+        {"word": " Una", "start": 4.5, "end": 4.8, "probability": 0.99},
+        {"word": " apila", "start": 5.6, "end": 6.1, "probability": 0.91},
+        {"word": " pila", "start": 4.8, "end": 5.3, "probability": 0.96},
+        {"word": " ", "start": 6.1, "end": 6.1, "probability": 0.2},
+        {"word": " elementos.", "start": 6.3, "end": 6.2, "probability": 0.94}
+      ]
+    },
+    {
+      "start": 28.4,
+      "end": 31.7,
+      "text": " Fin de la clase.",
+      "words": [
+        {"word": " Fin", "start": 28.4, "end": 28.8, "probability": 0.93},
+        {"word": " de", "start": 28.8, "end": 29.0, "probability": 0.99},
+        {"word": " la", "start": 29.0, "end": 29.3, "probability": 0.99},
+        {"word": " clase.", "start": 29.3, "end": 31.7, "probability": 0.92}
+      ]
+    },
+    {
+      "start": 30.5,
+      "end": 32.0,
+      "text": " ",
+      "words": []
+    }
+  ]
+}

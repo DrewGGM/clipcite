@@ -6,6 +6,9 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "av==18.1.0",
+    "faster-whisper==1.2.1",
+    "nvidia-cublas-cu12==12.9.2.10 ; sys_platform == 'win32'",
     "psycopg[binary]==3.3.9",
     "pyyaml==6.0.3",
 ]
@@ -72,6 +75,12 @@ disallow_subclassing_any = true
 warn_return_any = true
 no_implicit_reexport = true
 strict_equality = true
+
+# faster-whisper and the nvidia-cublas-cu12 wheel ship no type information; only
+# clipcite.ingest.asr imports them.
+[[tool.mypy.overrides]]
+module = ["faster_whisper", "nvidia", "nvidia.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["py/tests"]

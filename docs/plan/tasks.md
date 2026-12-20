@@ -38,7 +38,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 *Punto de control: una pregunta recorre web → servicio → base → respuesta con cita, en local y desplegada, medida por el harness y visible en registros.*
 
 ### M1 — Supuesto más riesgoso: la alineación
-- [ ] T-009 Etapa de transcripción con tiempos por palabra
+- [x] T-009 Etapa de transcripción con tiempos por palabra
 - [ ] T-010 Detección de cambios de diapositiva
 - [ ] T-011 Constructor de momentos
 - [ ] T-012 Texto y fotograma clave de cada diapositiva
