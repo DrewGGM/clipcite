@@ -10,6 +10,7 @@ import { unstable_dev, type Unstable_DevWorker } from "wrangler";
 import { parse } from "yaml";
 
 import { DbError, withDb } from "../../src/db";
+import { embedderFor } from "../../src/providers/models";
 
 const dsn = process.env.CLIPCITE_DSN;
 if (!dsn) {
@@ -22,6 +23,11 @@ ajv.addSchema(parse(readFileSync("openapi.yaml", "utf8")) as object, "openapi");
 
 let worker: Unstable_DevWorker;
 let clase01Id: number;
+const EVAL_TOKEN = "integration-eval-token";
+// A corpus of its own, embedded with the fake model, so the dense leg runs end to end.
+const DENSE_CORPUS = "int-dense-leg";
+const DENSE_TEXT = "Las ondas de presión viajan por el conducto a la velocidad del sonido.";
+const OTHER_TEXT = "El balance de energía del volumen de control incluye el trabajo de las fuerzas.";
 // The dev server answers with the fetch types of Node, not those of the Workers runtime.
 type WorkerResponse = Awaited<ReturnType<Unstable_DevWorker["fetch"]>>;
 
@@ -32,19 +38,57 @@ beforeAll(async () => {
       SELECT v.id FROM video AS v JOIN corpus AS c ON c.id = v.corpus_id
       WHERE c.slug = 'mini' AND v.slug = 'clase-01'`;
     clase01Id = Number(row.id);
+    await insertDenseCorpus(sql);
   } finally {
     await sql.end();
   }
   worker = await unstable_dev("src/index.ts", {
     config: "wrangler.jsonc",
-    vars: { CLIPCITE_DSN: dsn },
+    vars: { CLIPCITE_DSN: dsn, EVAL_TOKEN },
     experimental: { disableExperimentalWarning: true },
   });
 }, 60_000);
 
 afterAll(async () => {
   await worker.stop();
+  const sql = postgres(dsn, { max: 1 });
+  try {
+    await deleteDenseCorpus(sql);
+  } finally {
+    await sql.end();
+  }
 });
+
+async function insertDenseCorpus(sql: postgres.Sql): Promise<void> {
+  await deleteDenseCorpus(sql);
+  const embedder = embedderFor("fake:shake256-v1", {});
+  if (embedder === null) {
+    throw new Error("the fake space has no adapter");
+  }
+  const vector = async (text: string) => `[${(await embedder.embedQuery(text)).join(",")}]`;
+  const [video] = await sql<[{ id: string }]>`
+    WITH c AS (
+      INSERT INTO corpus (slug, visibility, title) VALUES (${DENSE_CORPUS}, 'public', 'int')
+      RETURNING id
+    )
+    INSERT INTO video (corpus_id, slug, duration_s, content_sha256)
+    SELECT id, 'v1', 60, 'int-dense' FROM c RETURNING id`;
+  // The other moment goes first, so a lower id cannot be what puts the right one on top.
+  for (const [start, text] of [[30, OTHER_TEXT], [0, DENSE_TEXT]] as const) {
+    await sql`
+      INSERT INTO moment (video_id, t_start_s, t_end_s, text, embedding, embedding_model)
+      VALUES (${video.id}, ${start}, ${start + 30}, ${text}, ${await vector(text)}::halfvec,
+              'fake:shake256-v1')`;
+  }
+}
+
+async function deleteDenseCorpus(sql: postgres.Sql): Promise<void> {
+  await sql`DELETE FROM moment WHERE video_id IN (SELECT v.id FROM video v JOIN corpus c
+            ON c.id = v.corpus_id WHERE c.slug = ${DENSE_CORPUS})`;
+  await sql`DELETE FROM video
+            WHERE corpus_id IN (SELECT id FROM corpus WHERE slug = ${DENSE_CORPUS})`;
+  await sql`DELETE FROM corpus WHERE slug = ${DENSE_CORPUS}`;
+}
 
 /** Returns the JSON body after checking it against the response schema of the spec. */
 async function contractBody(res: WorkerResponse, method: string, path: string): Promise<unknown> {
@@ -65,10 +109,11 @@ async function contractBody(res: WorkerResponse, method: string, path: string): 
   return body;
 }
 
-function ask(body: object): Promise<WorkerResponse> {
+function ask(body: object, token?: string): Promise<WorkerResponse> {
+  const evaluation: Record<string, string> = token === undefined ? {} : { "X-Eval-Token": token };
   return worker.fetch("/v1/ask", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...evaluation },
     body: JSON.stringify(body),
   });
 }
@@ -166,6 +211,66 @@ describe("POST /v1/ask errors", () => {
     expect(res.status).toBe(404);
     const body = await contractBody(res, "post", "/v1/ask");
     expect(body).toMatchObject({ error: { code: "NOT_FOUND" } });
+  });
+});
+
+describe("POST /v1/ask pipeline", () => {
+  interface Staged {
+    citations: { moment_id: number; t_start_s: number }[];
+    stages?: { name: string; status: string }[];
+  }
+
+  it("ignores a visitor's pipeline and reports no stages", async () => {
+    const res = await ask({
+      question: "¿Qué es la matrícula?",
+      corpus: "mini",
+      pipeline: { dense: true },
+    });
+
+    expect(res.status).toBe(200);
+    const body = (await contractBody(res, "post", "/v1/ask")) as Staged;
+    expect(body.stages).toBeUndefined();
+  });
+
+  it("refuses a wrong evaluation token with 401 UNAUTHORIZED", async () => {
+    const res = await ask({ question: "tablas", corpus: "mini" }, "not-the-token");
+
+    expect(res.status).toBe(401);
+    const body = await contractBody(res, "post", "/v1/ask");
+    expect(body).toMatchObject({ error: { code: "UNAUTHORIZED" } });
+  });
+
+});
+
+describe("POST /v1/ask evaluation pipeline", () => {
+  interface Staged {
+    citations: { moment_id: number; t_start_s: number }[];
+    stages?: { name: string; status: string }[];
+  }
+
+  it("runs the evaluator's lexical pipeline without the embedder", async () => {
+    const res = await ask(
+      { question: "¿Qué es la matrícula?", corpus: "mini", pipeline: { dense: false } },
+      EVAL_TOKEN,
+    );
+
+    const body = (await contractBody(res, "post", "/v1/ask")) as Staged;
+    expect(body.stages?.map((s) => s.name)).toEqual(["search"]);
+  });
+
+  it("finds a moment by the dense leg alone, with the corpus's embedding model", async () => {
+    // With the lexical leg off, the moment is found only through the vector of its own text.
+    const res = await ask(
+      { question: DENSE_TEXT, corpus: DENSE_CORPUS, pipeline: { lexical: false, dense: true } },
+      EVAL_TOKEN,
+    );
+
+    const body = (await contractBody(res, "post", "/v1/ask")) as Staged;
+    expect(body.stages?.map((s) => [s.name, s.status])).toEqual([
+      ["embed", "ok"],
+      ["search", "ok"],
+    ]);
+    expect(body.citations.map((c) => c.t_start_s)).toEqual([0, 30]);
   });
 });
 

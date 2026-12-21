@@ -26,8 +26,19 @@ paths:
       operationId: ask
       summary: Ask a question about one corpus
       description: >-
-        Extractive mode only: the moments that match the question lexically, each with its
-        citation, and no drafted answer.
+        Extractive mode only: the moments that `search_moments` ranks for the question, each
+        with its citation, and no drafted answer. A request runs the served pipeline unless it
+        carries the evaluation credential in `X-Eval-Token`; then its `pipeline` is run and the
+        response reports the stages.
+      parameters:
+        - name: X-Eval-Token
+          in: header
+          required: false
+          description: >-
+            Evaluation credential of the deployment, compared in constant time. Without it,
+            `pipeline` is ignored; with a wrong one the request is refused with 401.
+          schema:
+            type: string
       requestBody:
         required: true
         content:
@@ -37,7 +48,7 @@ paths:
       responses:
         "200":
           description: >-
-            Moments ranked by lexical score. `abstained` is true when no moment matches.
+            Moments ranked by fused score. `abstained` is true when no moment matches.
           content:
             application/json:
               schema:
@@ -46,6 +57,12 @@ paths:
           description: >-
             The body is over 4096 bytes, is not JSON, or has an invalid field;
             `details.field` names it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: "`X-Eval-Token` is present and is not the evaluation credential."
           content:
             application/json:
               schema:
@@ -105,6 +122,45 @@ components:
           type: integer
           minimum: 1
           description: Restricts the search to this video.
+        pipeline:
+          $ref: "#/components/schemas/Pipeline"
+    Pipeline:
+      type: object
+      additionalProperties: false
+      description: >-
+        Read only with the evaluation credential. Each stage left out keeps its served value
+        (only `lexical` is on). The lexical or the dense leg must be on; stages whose task has
+        not landed are refused while true.
+      properties:
+        lexical:
+          type: boolean
+        dense:
+          type: boolean
+          description: >-
+            Embeds the question with the model the corpus was embedded with. If the corpus has
+            no single vector space this service can embed in, or the embedder fails, takes
+            more than 3 s or answers a vector it cannot use, the search goes on with the lexical
+            leg alone and the `embed` stage says why.
+        slideText:
+          const: false
+        rerank:
+          const: false
+        graph:
+          const: false
+        generate:
+          const: false
+    Stage:
+      type: object
+      additionalProperties: false
+      required: [name, ms, status]
+      properties:
+        name:
+          enum: [embed, search]
+        ms:
+          type: integer
+          minimum: 0
+        status:
+          enum: [ok, unavailable, failed, timeout]
     AskResponse:
       type: object
       additionalProperties: false
@@ -122,7 +178,7 @@ components:
           type: array
           maxItems: 8
           items:
-            $ref: "#/components/schemas/MomentHit"
+            $ref: "#/components/schemas/Moment"
         abstained:
           type: boolean
         degraded:
@@ -142,6 +198,11 @@ components:
               type: integer
               minimum: 0
               description: Time spent by the service on the request.
+        stages:
+          type: array
+          description: Only with the evaluation credential; the stages run, in order.
+          items:
+            $ref: "#/components/schemas/Stage"
     Citation:
       type: object
       additionalProperties: false
@@ -183,7 +244,7 @@ components:
           description: >-
             `source_url` with the fragment `#t=<whole second of t_start_s>`; null when
             `source_url` is null or is not an http or https URL.
-    MomentHit:
+    Moment:
       type: object
       additionalProperties: false
       required: [moment_id, text, score]
@@ -206,7 +267,7 @@ components:
           required: [code, message]
           properties:
             code:
-              enum: [VALIDATION_FAILED, NOT_FOUND, INTERNAL, UPSTREAM_UNAVAILABLE]
+              enum: [VALIDATION_FAILED, UNAUTHORIZED, NOT_FOUND, INTERNAL, UPSTREAM_UNAVAILABLE]
             message:
               type: string
             details:

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
-import { DbError, withDb, type Db, type LexicalHit } from "../src/db";
+import { DbError, withDb, type Db, type MomentHit } from "../src/db";
 import app from "../src/index";
 
 vi.mock(import("../src/db"), async (importOriginal) => ({
@@ -8,12 +8,15 @@ vi.mock(import("../src/db"), async (importOriginal) => ({
   withDb: vi.fn(),
 }));
 
-const env = { CLIPCITE_DSN: "postgresql://unused" };
+const EVAL_TOKEN = "token-of-the-harness";
+const env = { CLIPCITE_DSN: "postgresql://unused", EVAL_TOKEN };
 
-const foreignKey: LexicalHit = {
+const foreignKey: MomentHit = {
   moment_id: 4,
   text: "Una clave foránea guarda el valor de la clave primaria de otra tabla.",
   score: 0.0608,
+  lex_rank: 1,
+  dense_rank: null,
   video_slug: "clase-01",
   source_url: "https://example.org/clipcite/mini/clase-01",
   t_start_s: 58,
@@ -27,7 +30,8 @@ function fakeDb(overrides: Partial<Db> = {}): Db {
   return {
     countVideos: () => Promise.resolve(2),
     corpusExists: () => Promise.resolve(true),
-    searchLexical: () => Promise.resolve([foreignKey]),
+    embeddingModels: () => Promise.resolve([]),
+    searchMoments: () => Promise.resolve([foreignKey]),
     ...overrides,
   };
 }
@@ -36,11 +40,12 @@ function useDb(db: Db): void {
   vi.mocked(withDb).mockImplementation((_env, run) => run(db));
 }
 
-function ask(body: unknown): Promise<Response> {
+function ask(body: unknown, token?: string): Promise<Response> {
+  const headers: Record<string, string> = token === undefined ? {} : { "X-Eval-Token": token };
   return Promise.resolve(
     app.request(
       "/v1/ask",
-      { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) },
+      { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers },
       env,
     ),
   );
@@ -90,15 +95,16 @@ describe("POST /v1/ask results", () => {
   });
 
   it("searches the corpus, and the video when given, for at most 8 moments", async () => {
-    const searchLexical = vi.fn<Db["searchLexical"]>().mockResolvedValue([]);
-    useDb(fakeDb({ searchLexical }));
+    const searchMoments = vi.fn<Db["searchMoments"]>().mockResolvedValue([]);
+    useDb(fakeDb({ searchMoments }));
 
     await ask({ question: "claves", corpus: "mini", video_id: 3 });
     await ask({ question: "claves", corpus: "mini" });
 
-    expect(searchLexical.mock.calls).toEqual([
-      ["claves", { corpus: "mini", videoId: 3 }, 8],
-      ["claves", { corpus: "mini" }, 8],
+    const lexical = { qvec: null, k: 8, lexical: true, dense: false };
+    expect(searchMoments.mock.calls).toEqual([
+      [{ question: "claves", corpus: "mini", videoId: 3, ...lexical }],
+      [{ question: "claves", corpus: "mini", ...lexical }],
     ]);
   });
 });
@@ -107,7 +113,7 @@ describe("POST /v1/ask citations", () => {
   it("links to the whole second of the start, and to nothing without a source", async () => {
     const midSecond = { ...foreignKey, t_start_s: 14.2 };
     const privateVideo = { ...foreignKey, moment_id: 9, source_url: null };
-    useDb(fakeDb({ searchLexical: () => Promise.resolve([midSecond, privateVideo]) }));
+    useDb(fakeDb({ searchMoments: () => Promise.resolve([midSecond, privateVideo]) }));
 
     const body = (await (await ask({ question: "tabla", corpus: "mini" })).json()) as {
       citations: { deep_link: string | null }[];
@@ -124,7 +130,7 @@ describe("POST /v1/ask citations", () => {
     ["a data URL", "data:text/html,<script>alert(1)</script>"],
     ["a malformed URL", "not a url"],
   ])("gives no link for a source that is %s", async (_case, sourceUrl) => {
-    useDb(fakeDb({ searchLexical: () => Promise.resolve([{ ...foreignKey, source_url: sourceUrl }]) }));
+    useDb(fakeDb({ searchMoments: () => Promise.resolve([{ ...foreignKey, source_url: sourceUrl }]) }));
 
     const res = await ask({ question: "tabla", corpus: "mini" });
 
@@ -134,7 +140,7 @@ describe("POST /v1/ask citations", () => {
   });
 
   it("abstains when no moment matches", async () => {
-    useDb(fakeDb({ searchLexical: () => Promise.resolve([]) }));
+    useDb(fakeDb({ searchMoments: () => Promise.resolve([]) }));
 
     const body = (await (await ask({ question: "fotosíntesis", corpus: "mini" })).json()) as {
       abstained: boolean;
@@ -190,10 +196,90 @@ describe("POST /v1/ask validation", () => {
   });
 });
 
+describe("POST /v1/ask pipeline", () => {
+  const question = { question: "claves", corpus: "mini" };
+
+  it("ignores a visitor's pipeline and answers without stages", async () => {
+    const searchMoments = vi.fn<Db["searchMoments"]>().mockResolvedValue([foreignKey]);
+    const embeddingModels = vi.fn<Db["embeddingModels"]>().mockResolvedValue(["fake:shake256-v1"]);
+    useDb(fakeDb({ searchMoments, embeddingModels }));
+
+    const res = await ask({ ...question, pipeline: { lexical: false, dense: true, rerank: 7 } });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).not.toHaveProperty("stages");
+    expect(embeddingModels).not.toHaveBeenCalled();
+    expect(searchMoments.mock.calls[0]?.[0]).toMatchObject({ lexical: true, dense: false });
+  });
+
+  it.each([["a wrong token", "token-of-the-harnesX"], ["an empty token", ""]])(
+    "answers 401 UNAUTHORIZED to %s, before reading the body",
+    async (_, token) => {
+      const res = await ask("not json", token);
+
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({
+        error: { code: "UNAUTHORIZED", message: "Invalid evaluation token" },
+      });
+      expect(withDb).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("POST /v1/ask evaluation pipeline", () => {
+  const question = { question: "claves", corpus: "mini" };
+
+  it("runs the evaluator's pipeline and reports its stages", async () => {
+    const embeddingModels = vi.fn<Db["embeddingModels"]>();
+    useDb(fakeDb({ embeddingModels }));
+
+    const res = await ask({ ...question, pipeline: { dense: false } }, EVAL_TOKEN);
+    const body = (await res.json()) as { stages: unknown };
+
+    expect(res.status).toBe(200);
+    expect(embeddingModels).not.toHaveBeenCalled();
+    expect(body.stages).toEqual([{ name: "search", ms: expect.any(Number) as unknown, status: "ok" }]);
+  });
+
+  it("embeds the question in the corpus's space for the dense leg", async () => {
+    const searchMoments = vi.fn<Db["searchMoments"]>().mockResolvedValue([foreignKey]);
+    useDb(fakeDb({ searchMoments, embeddingModels: () => Promise.resolve(["fake:shake256-v1"]) }));
+
+    const res = await ask({ ...question, pipeline: { dense: true } }, EVAL_TOKEN);
+    const body = (await res.json()) as { stages: { name: string; status: string }[] };
+
+    expect(body.stages.map((s) => [s.name, s.status])).toEqual([
+      ["embed", "ok"],
+      ["search", "ok"],
+    ]);
+    expect(searchMoments.mock.calls[0]?.[0].qvec).toHaveLength(1024);
+    expect(searchMoments.mock.calls[0]?.[0]).toMatchObject({ lexical: true, dense: true });
+  });
+
+  it("logs a dense leg that could not run, without the question", async () => {
+    useDb(fakeDb({ embeddingModels: () => Promise.resolve(["local_st:Qwen/Qwen3-Embedding-0.6B"]) }));
+
+    const res = await ask({ ...question, pipeline: { dense: true } }, EVAL_TOKEN);
+
+    expect(res.status).toBe(200);
+    const lines = logError.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown);
+    expect(lines).toEqual([
+      { request_id: expect.any(String) as unknown, stage: "embed", error: "unavailable" },
+    ]);
+  });
+
+  it("answers 400 to an evaluator's malformed pipeline", async () => {
+    const res = await ask({ ...question, pipeline: { rerank: true } }, EVAL_TOKEN);
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: { details: { field: "pipeline" } } });
+  });
+});
+
 describe("POST /v1/ask unknown corpus", () => {
   it("answers 404 NOT_FOUND for a corpus that does not exist", async () => {
-    const searchLexical = vi.fn<Db["searchLexical"]>();
-    useDb(fakeDb({ corpusExists: () => Promise.resolve(false), searchLexical }));
+    const searchMoments = vi.fn<Db["searchMoments"]>();
+    useDb(fakeDb({ corpusExists: () => Promise.resolve(false), searchMoments }));
 
     const res = await ask({ question: "tablas", corpus: "no-such-corpus" });
 
@@ -201,7 +287,7 @@ describe("POST /v1/ask unknown corpus", () => {
     expect(await res.json()).toEqual({
       error: { code: "NOT_FOUND", message: "Corpus not found", details: { field: "corpus" } },
     });
-    expect(searchLexical).not.toHaveBeenCalled();
+    expect(searchMoments).not.toHaveBeenCalled();
   });
 });
 

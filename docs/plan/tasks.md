@@ -58,7 +58,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 *Ninguna tarea de M3 en adelante empieza antes de cerrar M2.*
 
 ### M3 — US-1: respuesta citada en el demo público
-- [ ] T-021 Ruta de consulta con variante configurable
+- [x] T-021 Ruta de consulta con variante configurable
 - [ ] T-022 Etapa de reordenamiento
 - [ ] T-023 Generación con citas, validador y abstención
 - [ ] T-024 Rastro de costo y latencia, cuota y tope diario
@@ -472,11 +472,11 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
   - *Consume:* función SQL `search_moments`.
   - *Produce:* `Pipeline {lexical: boolean, dense: boolean, slideText: boolean, rerank: boolean, graph: boolean, generate: boolean, generator?: string}`; `SERVED_PIPELINE: Pipeline`; `parsePipeline(input: unknown): Pipeline`; `embedQuery(text: string): Promise<number[]>`; `retrieve(db, question: string, pipeline: Pipeline, scope: {corpus: string, videoId?: number}): Promise<MomentHit[]>`; `hasEvalToken(req: Request, env: Env): boolean`; campo opcional `pipeline` en el cuerpo de `POST /v1/ask`; campo `stages` en la respuesta cuando hay credencial de evaluación.
 - **Hecho cuando:**
-  - [ ] Dada una petición sin `X-Eval-Token`, cuando incluye `pipeline`, entonces se usa `SERVED_PIPELINE` y la respuesta no contiene `stages`.
-  - [ ] Dada una petición con credencial válida y `pipeline.dense = false`, entonces no se llama al embebedor.
-  - [ ] La credencial se compara en tiempo constante y una inválida devuelve 401 `UNAUTHORIZED`.
-  - [ ] Si el embebedor tarda más de 3 s o falla, la búsqueda continúa solo con la pata léxica y `degraded` es `true`.
-  - [ ] Solo los archivos bajo `api/src/providers/` contienen nombres de proveedor o identificadores de modelo (regla de lint añadida en esta tarea).
+  - [x] Dada una petición sin `X-Eval-Token`, cuando incluye `pipeline`, entonces se usa `SERVED_PIPELINE` y la respuesta no contiene `stages`.
+  - [x] Dada una petición con credencial válida y `pipeline.dense = false`, entonces no se llama al embebedor.
+  - [x] La credencial se compara en tiempo constante y una inválida devuelve 401 `UNAUTHORIZED`.
+  - [x] Si el embebedor tarda más de 3 s o falla, la búsqueda continúa solo con la pata léxica y `degraded` es `true`.
+  - [x] Solo los archivos bajo `api/src/providers/` contienen nombres de proveedor o identificadores de modelo (regla de lint añadida en esta tarea).
 - **Verificar:** `pnpm --filter api test && docker compose up -d --wait db && pnpm --filter api test:integration && pnpm check`
 - **Fuera de alcance:** reordenamiento (T-022), generación (T-023), cuota (T-024).
 - **Riesgo → mitigación:** la variante de evaluación se desvía de la servida → `SERVED_PIPELINE` es el valor por defecto de `parsePipeline`; la paridad se comprueba en T-029.

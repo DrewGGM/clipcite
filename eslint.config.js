@@ -2,6 +2,10 @@ import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 
+// Provider and model names that only api/src/providers/ may write (T-021).
+const PROVIDER_NAMES =
+  "/workers[ _-]?ai|gemini|local_st|sentence.?transformers|hugging.?face|@cf\\/|qwen|bge-|shake256/i";
+
 export default defineConfig(
   { ignores: ["**/dist/", "**/.wrangler/"] },
   js.configs.recommended,
@@ -31,6 +35,22 @@ export default defineConfig(
           "JSXAttribute[name.name=/^(alt|aria-label|placeholder|title)$/] > Literal",
           "JSXAttribute[name.name=/^(alt|aria-label|placeholder|title)$/] > JSXExpressionContainer > :matches(Literal, TemplateLiteral)",
         ].map((selector) => ({ selector, message: "Take visible text from web/src/i18n/es.ts." })),
+      ],
+    },
+  },
+  {
+    files: ["api/src/**/*.ts"],
+    ignores: ["api/src/providers/**"],
+    // Provider names and model identifiers live only under api/src/providers/ (T-021).
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...["Literal[value=", "TemplateElement[value.raw=", "Identifier[name="].map(
+          (attribute) => `${attribute}${PROVIDER_NAMES}]`,
+        ).map((selector) => ({
+          selector,
+          message: "Name providers and models only under api/src/providers/.",
+        })),
       ],
     },
   },
