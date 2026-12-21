@@ -9,7 +9,7 @@ Hasta que T-001 cierre, los comandos de abajo son el contrato de lo que esa tare
 - Consola POSIX: todos los comandos están escritos para ella (Git Bash en Windows).
 - Python 3.12 gestionado con uv; Node con pnpm. Las versiones exactas quedan fijadas en `pyproject.toml` y en `engines` de `package.json` (T-001).
 - Docker con Compose, para PostgreSQL con pgvector.
-- GPU de 8 GB solo para las pruebas `gpu` y para indexar video real.
+- GPU de 8 GB solo para las pruebas `gpu` y para indexar video real. El embebedor local (`local_st`) necesita además el extra opcional `local-embeddings`, que la integración continua no instala: torch con CUDA 13.4 ocupa unos 4,7 GB en `.venv`, y el modelo, 1,2 GB en la caché de Hugging Face. `uv sync --locked` sin `--extra local-embeddings` lo desinstala; `uv run` no.
 - Tesseract 5 con los datos de español, para la etapa de OCR y sus pruebas (también las de `pnpm test`). En Ubuntu, `apt install tesseract-ocr tesseract-ocr-spa`. En Windows, `winget install UB-Mannheim.TesseractOCR`, que instala solo inglés: hay que copiar `spa.traineddata` de [tessdata_fast 4.1.0](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) a `C:\Program Files\Tesseract-OCR\tessdata\`. El instalador no lo añade a `PATH`; la etapa lo busca también en esa carpeta.
 - Variables de entorno en `.env`, copiado de `.env.example`. `CLIPCITE_DSN` apunta a la base local. `.env` nunca se versiona.
 
@@ -22,21 +22,26 @@ Hasta que T-001 cierre, los comandos de abajo son el contrato de lo que esa tare
 | L2, unidad (tras cada unidad de trabajo) | `pnpm test` |
 | L3, integración contra PostgreSQL real (antes de dar una tarea por hecha) | `docker compose up -d --wait db && uv run clipcite db migrate && uv run pytest -m integration && pnpm --filter api test:integration` |
 | L4, dominio (antes de cerrar un hito) | `docker compose up -d --wait && uv run clipcite-eval run --suite public-dev --pipeline lexical-moments --target http://localhost:8787 --gate && pnpm --filter web test:e2e && uv run pip-audit && pnpm audit --audit-level=high` |
+| Instalar el extra del embebedor local | `uv sync --locked --extra local-embeddings` |
 | Pruebas con GPU (solo en el equipo del autor) | `uv run pytest -m gpu` |
 | Pruebas con proveedor real y clave | `uv run pytest -m live` |
 | Levantar todo en local | `docker compose up -d --wait` |
 | Aplicar migraciones | `uv run clipcite db migrate` |
 | Indexar un video en `data/<corpus>/<video>/` | `uv run clipcite ingest all <video> --corpus <slug> --course <título> --title <título> --visibility public\|private [--source-url <url> --license <id> --attribution <texto>]` |
 | Cargar un paquete de video | `uv run clipcite index load <dir>` |
+| Embeber los momentos de un corpus | `uv run clipcite index embed --corpus <slug> --embedder fake\|local_st\|workers_ai` |
 | Comprobar el manifiesto del corpus público | `uv run clipcite corpus check corpora/public/manifest.yaml` |
 | Validar un conjunto dorado | `uv run clipcite-eval validate <archivo>` |
 | Suite de humo con compuerta | `uv run clipcite-eval run --suite smoke --target http://localhost:8787 --gate` |
 | Paridad laboratorio-servicio | `uv run clipcite-eval parity --suite public-dev --target http://localhost:8787` |
 | Comprobar que no hay medios versionados | `uv run python scripts/check_no_media.py` |
+| Pruebas de mutación de las métricas (solo en local) | `cd py && uv run mutmut run`, y después `uv run mutmut results` |
 
 `pnpm check` equivale a `uv run ruff check . && uv run ruff format --check . && uv run mypy py && pnpm -r lint && pnpm -r typecheck && uv run lint-imports && uv run python scripts/check_no_media.py`. `pnpm test` equivale a `uv run pytest -m "not gpu and not integration and not live" && pnpm -r test`. La fuente de ambos es [`docs/testing-strategy.md`](docs/testing-strategy.md#1-los-cuatro-niveles-de-validación); si cambian, cambian allí primero.
 
-Desde T-016, `scripts/check_no_media.py` corre también como gancho antes de cada commit, declarado en `.pre-commit-config.yaml`.
+Desde T-016, `scripts/check_no_media.py` corre también como gancho antes de cada commit, declarado en `.pre-commit-config.yaml`. Cada clon lo instala una vez con `uv run pre-commit install`.
+
+mutmut se ejecuta desde `py/`, la raíz del paquete, porque solo importa el código mutado desde el directorio en que corre; su configuración está en `py/setup.cfg`.
 
 ## Convenciones
 
