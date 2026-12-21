@@ -12,8 +12,15 @@ from statistics import median
 from typing import Any
 from urllib.parse import urlsplit
 
+import psycopg
 import yaml
 
+from clipcite.evals.alignment import (
+    BOUNDARY_TOL_S,
+    boundary_f1,
+    pooled_boundary_f1,
+    word_time_drift,
+)
 from clipcite.evals.client import Service, ServiceError
 from clipcite.evals.golden import (
     LOCK_NAME,
@@ -26,10 +33,30 @@ from clipcite.evals.golden import (
     manifest_durations,
     parse_golden,
 )
+from clipcite.evals.local import (
+    VARIANTS,
+    LocalDataError,
+    LocalQuestion,
+    local_dsn,
+    predicted_boundaries,
+    read_boundary_labels,
+    read_word_times,
+    run_local,
+    transcript_words,
+)
 from clipcite.evals.metrics import Span, is_hit, recall_at_k
-from clipcite.evals.report import VariantResult, markdown_report, summary_line
+from clipcite.evals.report import (
+    VariantResult,
+    local_section,
+    local_section_bounds,
+    local_summary_line,
+    markdown_report,
+    replace_local_section,
+    summary_line,
+)
 
 SUITES_FILE = Path("evals/suites.yaml")
+DATA_DIR = Path("data")
 GATED_METRICS = {"recall_at_1"}
 # The variant the service runs when the request names none.
 SERVED = "served"
@@ -148,6 +175,59 @@ def _run(args: argparse.Namespace, argv: Sequence[str]) -> int:
     return 0
 
 
+def _run_local(args: argparse.Namespace, argv: Sequence[str]) -> int:
+    suite = load_suite(args.suite)
+    # Unanswerable questions are left out of retrieval metrics (docs/evaluation-plan.md, 4).
+    questions = [
+        LocalQuestion(q.question, q.video, q.gold_spans)
+        for q in suite.questions
+        if q.type != "sin_respuesta"
+    ]
+    if args.report is not None:
+        # Refused before the run, not after it.
+        local_section_bounds(args.report)
+    results = run_local(local_dsn(), suite.corpus, questions, args.pipeline, args.data)
+    for result in results:
+        sys.stdout.write(local_summary_line(suite.name, result) + "\n")
+    if args.report is not None:
+        command = f"uv run clipcite-eval {shlex.join(argv)}"
+        day = datetime.now(UTC).date().isoformat()
+        replace_local_section(args.report, local_section(suite.name, command, day, results))
+    return 0
+
+
+def _alignment(args: argparse.Namespace) -> int:
+    labels = [read_boundary_labels(path) for path in sorted(args.boundaries.glob("*.json"))]
+    if not labels:
+        raise LocalDataError(f"no boundary labels in {args.boundaries}")
+    if all(label.split != "test" for label in labels):
+        raise LocalDataError(f"no boundary label of the test split in {args.boundaries}")
+    videos = []
+    for label in labels:
+        pred = predicted_boundaries(args.data / label.corpus / label.video)
+        precision, recall, f1 = boundary_f1(pred, label.boundaries_s)
+        sys.stdout.write(
+            f"boundaries {label.corpus}/{label.video} ({label.split}): precision {precision:.3f}, "
+            f"recall {recall:.3f}, f1 {f1:.3f} "
+            f"({len(label.boundaries_s)} labelled, {len(pred)} predicted)\n"
+        )
+        videos.append((label.split, pred, label.boundaries_s))
+    # The test lectures decide experiment E1; the dev one only tunes the detector.
+    for name, pooled in (("test", [v for v in videos if v[0] == "test"]), ("all", videos)):
+        precision, recall, f1 = pooled_boundary_f1([(pred, gold) for _, pred, gold in pooled])
+        sys.stdout.write(
+            f"boundaries {name}: precision {precision:.3f}, recall {recall:.3f}, "
+            f"f1 {f1:.3f} (tolerance {BOUNDARY_TOL_S} s)\n"
+        )
+    corpus, video, words = read_word_times(args.word_times)
+    median_s, p95_s = word_time_drift(transcript_words(args.data / corpus / video), words)
+    sys.stdout.write(
+        f"word times {corpus}/{video}: {len(words)} words, "
+        f"median {median_s:.3f} s, p95 {p95_s:.3f} s\n"
+    )
+    return 0
+
+
 def _check_file(path: Path, bundles: Path | None) -> tuple[list[GoldenItem], list[str]]:
     """Schema and cross-line problems of a golden set; the lock is checked by the caller."""
     items, problems = parse_golden(path)
@@ -211,6 +291,14 @@ def _target(value: str) -> str:
     return value
 
 
+def _local_variants(value: str) -> list[str]:
+    names = _variants(value)
+    unknown = sorted(set(names) - set(VARIANTS))
+    if unknown:
+        raise argparse.ArgumentTypeError(f"run-local runs only {', '.join(VARIANTS)}: {unknown}")
+    return names
+
+
 def _variants(value: str) -> list[str]:
     names = value.split(",")
     if "" in names:
@@ -218,8 +306,7 @@ def _variants(value: str) -> list[str]:
     return names
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="clipcite-eval")
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="ask a suite's questions to the service and score them")
@@ -233,6 +320,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     run.add_argument("--report", type=Path, help="write a Markdown table, one row per variant")
     run.add_argument("--gate", action="store_true", help="exit 1 if a variant misses the gate")
+    local = commands.add_parser(
+        "run-local", help="score the lexical variants of a suite on the local index"
+    )
+    local.add_argument("--suite", required=True, help="suite name in evals/suites.yaml")
+    local.add_argument(
+        "--pipeline", required=True, type=_local_variants, help=f"some of {', '.join(VARIANTS)}"
+    )
+    local.add_argument("--report", type=Path, help="write or replace the run-local section")
+    alignment = commands.add_parser(
+        "alignment", help="score slide boundaries and word times against hand labels"
+    )
+    alignment.add_argument(
+        "--boundaries", required=True, type=Path, help="directory of <video>.json labels"
+    )
+    alignment.add_argument(
+        "--word-times", required=True, type=Path, help="labelled start times of words"
+    )
+    for command in (local, alignment):
+        command.add_argument(
+            "--data", type=Path, default=DATA_DIR, help=f"bundle root (default: {DATA_DIR})"
+        )
     validate = commands.add_parser("validate", help="check a golden set and its frozen splits")
     validate.add_argument("--min-count", type=int, help="fail with fewer valid questions")
     freeze = commands.add_parser(
@@ -245,13 +353,29 @@ def main(argv: Sequence[str] | None = None) -> int:
             type=Path,
             help="read durations from <dir>/<video>/video.json, not corpora/<corpus>/manifest.yaml",
         )
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    args = _parser().parse_args(argv)
     try:
         if args.command == "validate":
             return _validate(args)
         if args.command == "freeze-splits":
             return _freeze(args)
+        if args.command == "run-local":
+            return _run_local(args, argv)
+        if args.command == "alignment":
+            return _alignment(args)
         return _run(args, argv)
-    except (SuiteError, ServiceError, ValueError, OSError) as error:
+    except (
+        SuiteError,
+        ServiceError,
+        LocalDataError,
+        psycopg.Error,
+        ValueError,
+        OSError,
+    ) as error:
         sys.stderr.write(f"clipcite-eval: {error}\n")
         return 2

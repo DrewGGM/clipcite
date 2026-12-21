@@ -1,0 +1,19 @@
+{
+  "corpus": "public",
+  "video": "tema-3-3",
+  "split": "test",
+  "boundaries_s": [
+    12.7,
+    123.1,
+    195.7,
+    297.8,
+    605.4,
+    706.7
+  ],
+  "builds_s": [
+    74.9
+  ],
+  "labeled_on": "2026-12-20",
+  "status": "borrador pendiente de revisión del autor",
+  "notes": "Redactado por un modelo mirando fotogramas; el método está en evals/drafts/README.md. Dudoso: 123,1 s, donde cambia solo el recuadro superpuesto con el mismo gráfico y el mismo título; cuenta como frontera porque el número de página pasa de 2 a 3 y se borra la tinta. 74,9 s es un paso de animación (imagen y viñetas que aparecen en unos 0,5 s, misma página)."
+}

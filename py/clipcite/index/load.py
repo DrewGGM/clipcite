@@ -18,10 +18,15 @@ def load_video(dsn: str, bundle_dir: Path) -> int:
     """
     bundle = read_bundle(bundle_dir)
     with psycopg.connect(dsn, autocommit=True) as conn, conn.transaction():
-        corpus_id = _corpus_id(conn, bundle)
-        video_id = _upsert_video(conn, corpus_id, bundle)
-        _delete_contents(conn, video_id)
-        _insert_contents(conn, video_id, bundle)
+        return load_bundle(conn, bundle)
+
+
+def load_bundle(conn: psycopg.Connection, bundle: Bundle) -> int:
+    """`load_video` of a bundle already read, inside the caller's transaction."""
+    corpus_id = _corpus_id(conn, bundle)
+    video_id = _upsert_video(conn, corpus_id, bundle)
+    _delete_contents(conn, video_id)
+    _insert_contents(conn, video_id, bundle)
     return video_id
 
 

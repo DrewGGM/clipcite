@@ -1,0 +1,16 @@
+{
+  "corpus": "public",
+  "video": "tema-3-7",
+  "split": "dev",
+  "boundaries_s": [
+    12.8,
+    22.7,
+    226.5,
+    358.2,
+    541.8
+  ],
+  "builds_s": [],
+  "labeled_on": "2026-12-20",
+  "status": "borrador pendiente de revisión del autor",
+  "notes": "Redactado por un modelo mirando fotogramas; el método está en evals/drafts/README.md. El archivo no tiene fotogramas entre 12,84 y 13,79 s ni entre 22,70 y 23,66 s, justo tras los cortes de 12,8 y 22,7 s: cada frontera es el primer fotograma nuevo, antes del hueco."
+}

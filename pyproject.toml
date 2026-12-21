@@ -126,7 +126,7 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "Alignment and metrics stay free of providers, ingest, disk, media and network I/O"
 type = "forbidden"
-source_modules = ["clipcite.align", "clipcite.evals.metrics"]
+source_modules = ["clipcite.align", "clipcite.evals.alignment", "clipcite.evals.metrics"]
 forbidden_modules = [
     "clipcite.providers",
     "clipcite.ingest",

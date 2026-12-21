@@ -9,3 +9,8 @@ suites:
       # The three questions share terms with exactly one moment of the fixture: anything
       # below a perfect score is a broken path from question to citation, not a ranking issue.
       recall_at_1: 1.0
+  # Pilot of experiment E1 over the three lectures of the manifest (T-015), on DRAFT labels
+  # pending the author's review (evals/drafts/README.md); `pilot` replaces it once they are.
+  pilot-draft:
+    file: drafts/pilot.jsonl
+    corpus: public

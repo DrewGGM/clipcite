@@ -1,0 +1,18 @@
+{
+  "corpus": "public",
+  "video": "tema-3-4",
+  "split": "test",
+  "boundaries_s": [
+    13.5,
+    37.9,
+    324.5,
+    403.8,
+    705.6
+  ],
+  "builds_s": [
+    590.5
+  ],
+  "labeled_on": "2026-12-20",
+  "status": "borrador pendiente de revisión del autor",
+  "notes": "Redactado por un modelo mirando fotogramas; el método está en evals/drafts/README.md. Dudoso: 705,6 s, diapositiva nueva con el mismo título («Flywheels») pero página 6; el video termina en ella. 590,5 s es un paso de animación (fórmulas que aparecen en la página 5)."
+}
