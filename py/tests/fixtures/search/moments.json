@@ -1,0 +1,19 @@
+{
+  "query": "clave primaria",
+  "query_vector": [1.0, 0.0],
+  "moments": [
+    {"key": "m4", "video": "v1", "text": "tablas, filas y columnas", "vector": [1.0, 0.0]},
+    {"key": "m1", "video": "v1", "text": "clave primaria, clave primaria y otra vez clave primaria", "vector": null},
+    {"key": "m2", "video": "v1", "text": "la clave primaria y la clave primaria compuesta", "vector": [0.95, 0.3122]},
+    {"key": "m3", "video": "v1", "text": "una clave primaria", "vector": [0.1, 0.995]},
+    {"key": "m5", "video": "v1", "text": "el modelo entidad relación", "vector": [0.9, 0.4359]},
+    {"key": "m6", "video": "v1", "text": "dependencias funcionales", "vector": [0.8, 0.6]},
+    {"key": "m7", "video": "v1", "text": "la segunda forma normal", "vector": [0.7, 0.7141]},
+    {"key": "m8", "video": "v1", "text": "la tercera forma normal", "vector": [0.6, 0.8]},
+    {"key": "m9", "video": "v1", "text": "índices y rendimiento", "vector": [0.5, 0.866]},
+    {"key": "m10", "video": "v1", "text": "transacciones y bloqueos", "vector": [0.4, 0.9165]},
+    {"key": "m11", "video": "v2", "text": "copias de seguridad", "vector": [0.3, 0.9539]},
+    {"key": "m12", "video": "v2", "text": "permisos de usuario", "vector": null}
+  ],
+  "other_corpus": {"key": "x1", "video": "w1", "text": "clave primaria de otro curso", "vector": [1.0, 0.0]}
+}

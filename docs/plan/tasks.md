@@ -51,7 +51,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 ### M2 — Fundaciones (bloquean todas las historias)
 - [x] T-016 Frontera del corpus privado
 - [x] T-017 Embeddings de texto detrás de `Embedder`
-- [ ] T-018 Función SQL `search_moments`
+- [x] T-018 Función SQL `search_moments`
 - [x] T-019 Métricas y validador del conjunto dorado
 - [ ] T-020 Conjunto dorado público v1 `datos`
 
@@ -414,11 +414,11 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 - **Interfaces:**
   - *Produce:* `search_moments(p_corpus text, p_query text, p_qvec halfvec(1024), p_k int, p_use_lexical boolean, p_use_dense boolean, p_use_slide_text boolean, p_video_id bigint default null) returns table(moment_id bigint, rrf_score double precision, lex_rank int, dense_rank int, slide_rank int)`. Fusión por rangos recíprocos con constante 60 y 50 candidatos por pata. `p_use_slide_text` se acepta y no hace nada hasta T-031.
 - **Hecho cuando:**
-  - [ ] Dado un fixture de 12 momentos con vectores escritos a mano, con solo la pata léxica el orden es el esperado; con solo la densa, también; con ambas, el momento que es segundo en las dos patas queda por delante del que es primero en una y ausente en la otra.
-  - [ ] Con `p_video_id`, solo devuelve momentos de ese video; con un corpus distinto, ninguno.
-  - [ ] Con las dos patas desactivadas devuelve cero filas, no un error.
-  - [ ] `p_qvec` nulo con la pata densa activa equivale a desactivarla.
-  - [ ] La consulta léxica se construye con `websearch_to_tsquery('spanish', p_query)`, sin concatenar texto.
+  - [x] Dado un fixture de 12 momentos con vectores escritos a mano, con solo la pata léxica el orden es el esperado; con solo la densa, también; con ambas, el momento que es segundo en las dos patas queda por delante del que es primero en una y ausente en la otra.
+  - [x] Con `p_video_id`, solo devuelve momentos de ese video; con un corpus distinto, ninguno.
+  - [x] Con las dos patas desactivadas devuelve cero filas, no un error.
+  - [x] `p_qvec` nulo con la pata densa activa equivale a desactivarla.
+  - [x] La consulta léxica se construye con `websearch_to_tsquery('spanish', p_query)`, sin concatenar texto.
 - **Verificar:** `docker compose up -d --wait db && uv run clipcite db migrate && uv run pytest -m integration py/tests/db/test_search_moments.py`
 - **Fuera de alcance:** índice vectorial aproximado, pata de imagen.
 - **Riesgo → mitigación:** empates en la fusión que hacen el orden inestable → desempate explícito por `moment_id`; la prueba ejecuta la consulta dos veces y compara.
