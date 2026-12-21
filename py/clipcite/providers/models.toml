@@ -1,0 +1,26 @@
+# Every model an adapter uses: exact identifier, output dimension, license and the date the entry
+# was checked against its source. Changing a model or a revision changes the vector space, so the
+# corpus is embedded again (`clipcite index embed`) before its queries use the new one.
+
+[embedders.workers_ai]
+model = "@cf/qwen/qwen3-embedding-0.6b"
+dimensions = 1024
+license = "Apache-2.0"
+source = "https://developers.cloudflare.com/workers-ai/models/qwen3-embedding-0.6b/"
+verified = 2026-12-20
+# Mean cosine against local_st over the 20 sentences of test_embedder_live.py: not measured yet,
+# there is no Workers AI account (the `live` test needs CLOUDFLARE_ACCOUNT_ID and a token).
+
+[embedders.local_st]
+model = "Qwen/Qwen3-Embedding-0.6B"
+revision = "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
+dimensions = 1024
+license = "Apache-2.0"
+source = "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B"
+verified = 2026-12-20
+
+# No model: a SHAKE-256 digest of the text, for tests and a stack without GPU or keys.
+[embedders.fake]
+model = "shake256-v1"
+dimensions = 1024
+verified = 2026-12-20

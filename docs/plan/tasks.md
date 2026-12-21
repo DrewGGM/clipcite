@@ -50,7 +50,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 
 ### M2 — Fundaciones (bloquean todas las historias)
 - [x] T-016 Frontera del corpus privado
-- [ ] T-017 Embeddings de texto detrás de `Embedder`
+- [x] T-017 Embeddings de texto detrás de `Embedder`
 - [ ] T-018 Función SQL `search_moments`
 - [x] T-019 Métricas y validador del conjunto dorado
 - [ ] T-020 Conjunto dorado público v1 `datos`
@@ -397,9 +397,9 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
   - *Consume:* `Embedder`, `get_embedder`.
   - *Produce:* columnas `moment.embedding halfvec(1024)` y `moment.embedding_model text`; adaptadores `workers_ai` (`hosted = True`), `local_st` (`hosted = False`) y `fake` (`hosted = False`, vector derivado de una huella del texto, determinista); `embed_corpus(dsn: str, slug: str, embedder_name: str, batch: int = 64) -> int`; subcomando `clipcite index embed --corpus <slug> --embedder <nombre>`; `models.toml` con identificador exacto, dimensión, licencia y fecha de verificación de cada modelo.
 - **Hecho cuando:**
-  - [ ] Dado el corpus `mini` y el adaptador `fake`, cuando se embebe, entonces todos los momentos tienen vector de 1.024 dimensiones y `embedding_model` relleno.
-  - [ ] Repetir el comando no vuelve a embeber momentos cuyo modelo coincide.
-  - [ ] Un corpus privado con `--embedder workers_ai` falla con `PrivateCorpusError`.
+  - [x] Dado el corpus `mini` y el adaptador `fake`, cuando se embebe, entonces todos los momentos tienen vector de 1.024 dimensiones y `embedding_model` relleno.
+  - [x] Repetir el comando no vuelve a embeber momentos cuyo modelo coincide.
+  - [x] Un corpus privado con `--embedder workers_ai` falla con `PrivateCorpusError`.
   - [ ] La prueba marcada `live` embebe 20 frases en español con el adaptador alojado y con el local y registra la similitud coseno media entre ambos; el valor se anota en `models.toml`. No es una compuerta: la regla es que índice y consultas de un corpus usan el mismo adaptador.
 - **Verificar:** `uv run pytest py/tests/providers/test_fake.py && docker compose up -d --wait db && uv run clipcite db migrate && uv run pytest -m integration py/tests/index/test_embed.py`
 - **Fuera de alcance:** comparación de modelos (T-027), embeddings de imagen (T-032).

@@ -14,6 +14,14 @@ dependencies = [
     "pyyaml==6.0.3",
 ]
 
+[project.optional-dependencies]
+# The local embedder (clipcite.providers.local_st) and the `gpu` test that runs it; the
+# continuous integration does not install it. torch comes from PyTorch's CUDA 13.4 index.
+local-embeddings = [
+    "sentence-transformers==6.3.0",
+    "torch==2.15.0",
+]
+
 [project.scripts]
 clipcite = "clipcite.cli:main"
 clipcite-eval = "clipcite.evals.cli:main"
@@ -35,6 +43,15 @@ dev = [
 [build-system]
 requires = ["uv_build>=0.11.19,<0.12"]
 build-backend = "uv_build"
+
+[tool.uv.sources]
+# PyTorch publishes no CUDA build for macOS; there torch comes from PyPI.
+torch = [{ index = "pytorch-cu134", marker = "sys_platform != 'darwin'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu134"
+url = "https://download.pytorch.org/whl/cu134"
+explicit = true
 
 [tool.uv.build-backend]
 module-root = "py"
@@ -86,6 +103,13 @@ strict_equality = true
 module = ["faster_whisper", "nvidia", "nvidia.*"]
 ignore_missing_imports = true
 
+# The local-embeddings extra is installed on the author's machine only; skipping it keeps the
+# check the same with and without it.
+[[tool.mypy.overrides]]
+module = ["sentence_transformers", "sentence_transformers.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
 [tool.pytest.ini_options]
 testpaths = ["py/tests"]
 addopts = ["--strict-markers", "--import-mode=importlib"]
@@ -125,3 +149,15 @@ forbidden_modules = [
     "aiohttp",
     "psycopg",
 ]
+
+# Adapters are reached only through the registry, which checks the corpus visibility first
+# (ADR-0004). test_registry.py fails if an adapter module of the package is missing here.
+[[tool.importlinter.contracts]]
+name = "Provider adapters are imported only by the registry"
+type = "protected"
+protected_modules = [
+    "clipcite.providers.fake",
+    "clipcite.providers.local_st",
+    "clipcite.providers.workers_ai",
+]
+allowed_importers = ["clipcite.providers.registry"]

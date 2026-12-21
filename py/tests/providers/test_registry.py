@@ -2,7 +2,9 @@ import importlib
 import pkgutil
 import subprocess
 import sys
-from collections.abc import Iterator
+import tomllib
+from collections.abc import Iterable, Iterator
+from pathlib import Path
 from types import ModuleType
 from typing import ClassVar, Literal
 
@@ -178,9 +180,50 @@ def _shipped_adapters() -> Iterator[tuple[str, str, type]]:
                 yield name, kind, cls
 
 
-def test_every_shipped_adapter_declares_hosted_on_its_own_class() -> None:
-    for name, kind, cls in _shipped_adapters():
-        assert isinstance(vars(cls).get("hosted"), bool), f"{name}.{kind} must declare hosted"
+def _without_hosted(adapters: Iterable[tuple[str, str, type]]) -> list[str]:
+    return [
+        f"{name}.{kind}"
+        for name, kind, cls in adapters
+        if not isinstance(vars(cls).get("hosted"), bool)
+    ]
+
+
+def test_the_package_ships_the_three_embedders_and_each_declares_hosted() -> None:
+    shipped = list(_shipped_adapters())
+    assert {(name, kind) for name, kind, _ in shipped} == {
+        ("fake", "EMBEDDER"),
+        ("local_st", "EMBEDDER"),
+        ("workers_ai", "EMBEDDER"),
+    }
+    assert _without_hosted(shipped) == []
+
+
+def test_the_walk_over_shipped_adapters_catches_one_without_hosted() -> None:
+    class Child(LocalEmbedder):
+        pass
+
+    adapters = [("onbox", "EMBEDDER", LocalEmbedder), ("undeclared", "EMBEDDER", Undeclared)]
+    adapters += [("notabool", "EMBEDDER", NotABool), ("child", "EMBEDDER", Child)]
+    assert _without_hosted(adapters) == [
+        "undeclared.EMBEDDER",
+        "notabool.EMBEDDER",
+        "child.EMBEDDER",
+    ]
+
+
+def test_the_import_contract_protects_every_adapter_module() -> None:
+    """Only the registry may import an adapter, so the visibility check cannot be skipped."""
+    config = tomllib.loads(
+        (Path(__file__).resolve().parents[3] / "pyproject.toml").read_text("utf-8")
+    )
+    [contract] = [
+        contract
+        for contract in config["tool"]["importlinter"]["contracts"]
+        if contract["type"] == "protected"
+    ]
+    adapters = {f"clipcite.providers.{name}" for name in _adapter_module_names()}
+    assert set(contract["protected_modules"]) == adapters
+    assert contract["allowed_importers"] == ["clipcite.providers.registry"]
 
 
 # Run in a fresh interpreter: report the top-level packages that importing the module loads, and

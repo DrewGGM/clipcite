@@ -30,6 +30,7 @@ from clipcite.index.bundle import (
     VideoMeta,
     read_bundle,
 )
+from clipcite.index.embed import embed_corpus
 from clipcite.index.export import export_corpus
 from clipcite.index.load import load_video
 from clipcite.ingest import bundle_writer
@@ -47,6 +48,8 @@ from clipcite.ingest.slides import (
     save_keyframes,
     scan_screen,
 )
+from clipcite.providers.base import ProviderUnavailableError
+from clipcite.providers.registry import ProviderError
 
 DATA_DIR = Path("data")
 _RECORD_FIELDS = frozenset(vars(logging.LogRecord("", 0, "", 0, "", None, None)))
@@ -77,27 +80,36 @@ def _print_version(_: argparse.Namespace) -> int:
     return 0
 
 
-def _migrate(_: argparse.Namespace) -> int:
-    dsn = os.environ.get("CLIPCITE_DSN")
-    if not dsn:
-        sys.stderr.write("clipcite: CLIPCITE_DSN is not set; export it from .env\n")
-        return 2
-    for name in apply_migrations(dsn):
+def _migrate(args: argparse.Namespace) -> int:
+    for name in apply_migrations(args.dsn):
         sys.stdout.write(f"applied {name}\n")
     return 0
 
 
 def _load(args: argparse.Namespace) -> int:
-    dsn = os.environ.get("CLIPCITE_DSN")
-    if not dsn:
-        sys.stderr.write("clipcite: CLIPCITE_DSN is not set; export it from .env\n")
-        return 2
     try:
-        video_id = load_video(dsn, args.bundle_dir)
+        video_id = load_video(args.dsn, args.bundle_dir)
     except BundleError as error:
         sys.stderr.write(f"clipcite: rejected {args.bundle_dir}: {error}\n")
         return 1
     sys.stdout.write(f"loaded video {video_id} from {args.bundle_dir}\n")
+    return 0
+
+
+_EMBED_REFUSALS = (PrivateCorpusError, CorpusNotFoundError, ProviderError, ProviderUnavailableError)
+
+
+def _embed(args: argparse.Namespace) -> int:
+    try:
+        count = embed_corpus(args.dsn, args.corpus, args.embedder)
+    except _EMBED_REFUSALS as error:
+        sys.stderr.write(f"clipcite: embedding refused: {error}\n")
+        return 1
+    # A provider's error message can carry the texts sent; the record keeps the type only.
+    except OSError as error:
+        log.error("stage_failed", extra={"stage": "embed", "error": type(error).__name__})
+        return 1
+    sys.stdout.write(f"embedded {count} moments of corpus {args.corpus} with {args.embedder}\n")
     return 0
 
 
@@ -112,12 +124,8 @@ def _corpus_check(args: argparse.Namespace) -> int:
 
 
 def _export(args: argparse.Namespace) -> int:
-    dsn = os.environ.get("CLIPCITE_DSN")
-    if not dsn:
-        sys.stderr.write("clipcite: CLIPCITE_DSN is not set; export it from .env\n")
-        return 2
     try:
-        export_corpus(dsn, args.corpus, args.out)
+        export_corpus(args.dsn, args.corpus, args.out)
     except (PrivateCorpusError, CorpusNotFoundError, NotImplementedError) as error:
         sys.stderr.write(f"clipcite: export refused: {error}\n")
         return 1
@@ -333,23 +341,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     _configure_logging()
     parser = argparse.ArgumentParser(prog="clipcite")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("version", help="print the installed clipcite version").set_defaults(
-        run=_print_version
-    )
+    print_version = commands.add_parser("version", help="print the installed clipcite version")
+    print_version.set_defaults(run=_print_version)
     db_commands = commands.add_parser("db", help="manage the database").add_subparsers(
         dest="db_command", required=True
     )
-    db_commands.add_parser("migrate", help="apply pending migrations").set_defaults(run=_migrate)
+    migrate = db_commands.add_parser("migrate", help="apply pending migrations")
+    migrate.set_defaults(run=_migrate, db=True)
     index_commands = commands.add_parser("index", help="manage the index").add_subparsers(
         dest="index_command", required=True
     )
     load = index_commands.add_parser("load", help="load a video bundle, replacing earlier loads")
     load.add_argument("bundle_dir", type=Path, help="directory with video.json, slides.json, ...")
-    load.set_defaults(run=_load)
+    load.set_defaults(run=_load, db=True)
+    embed = index_commands.add_parser("embed", help="embed the moments of a corpus")
+    embed.add_argument("--corpus", required=True, help="corpus slug; its row gives the visibility")
+    embed.add_argument("--embedder", required=True, help="adapter module under clipcite.providers")
+    embed.set_defaults(run=_embed, db=True)
     export = commands.add_parser("export", help="dump a public corpus for the hosted database")
     export.add_argument("--corpus", required=True, help="corpus slug; a private one is refused")
     export.add_argument("--out", required=True, type=Path, help="file to write")
-    export.set_defaults(run=_export)
+    export.set_defaults(run=_export, db=True)
     corpus_commands = commands.add_parser("corpus", help="check corpus manifests").add_subparsers(
         dest="corpus_command", required=True
     )
@@ -377,6 +389,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     everything.add_argument("--license", help="license identifier, such as CC-BY-4.0")
     everything.add_argument("--attribution", help="attribution the license asks for")
     everything.set_defaults(run=_ingest_all)
+    parser.set_defaults(db=False)
     args = parser.parse_args(argv)
+    if args.db:
+        args.dsn = os.environ.get("CLIPCITE_DSN")
+        if not args.dsn:
+            sys.stderr.write("clipcite: CLIPCITE_DSN is not set; export it from .env\n")
+            return 2
     result: int = args.run(args)
     return result

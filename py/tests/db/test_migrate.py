@@ -9,6 +9,7 @@ from clipcite.db import migrate
 from clipcite.db.migrate import apply_migrations
 
 CORE_TABLES = {"corpus", "video", "slide", "slide_interval", "moment", "schema_migrations"}
+ALL_MIGRATIONS = sorted(path.name for path in migrate.MIGRATIONS_DIR.glob("*.sql"))
 
 
 def _tables(dsn: str) -> set[str]:
@@ -53,16 +54,16 @@ def test_migrate_command_creates_the_core_tables_on_an_empty_database(
     assert main(["db", "migrate"]) == 0
 
     assert _tables(empty_dsn) == CORE_TABLES
-    assert _applied(empty_dsn) == ["0001_index_core.sql"]
-    assert capsys.readouterr().out == "applied 0001_index_core.sql\n"
+    assert _applied(empty_dsn) == ALL_MIGRATIONS
+    assert capsys.readouterr().out == "".join(f"applied {name}\n" for name in ALL_MIGRATIONS)
 
 
 @pytest.mark.integration
 def test_second_run_applies_nothing(empty_dsn: str) -> None:
-    assert apply_migrations(empty_dsn) == ["0001_index_core.sql"]
+    assert apply_migrations(empty_dsn) == ALL_MIGRATIONS
 
     assert apply_migrations(empty_dsn) == []
-    assert _applied(empty_dsn) == ["0001_index_core.sql"]
+    assert _applied(empty_dsn) == ALL_MIGRATIONS
 
 
 @pytest.mark.integration
