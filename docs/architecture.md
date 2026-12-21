@@ -335,7 +335,7 @@ search_moments(p_corpus text, p_query text, p_qvec halfvec(1024), p_k int,
 returns table(moment_id bigint, rrf_score double precision, lex_rank int, dense_rank int, slide_rank int)
 ```
 
-- Pata léxica: búsqueda de texto completo de PostgreSQL con configuración `spanish` sobre `moment.tsv`. No es BM25; la tabla la nombra "léxica (FTS)" para no atribuirle lo que no es.
+- Pata léxica: búsqueda de texto completo de PostgreSQL con configuración `spanish` sobre `moment.tsv`; basta con que el momento tenga uno de los términos de la pregunta, y `ts_rank` pone primero los que tienen más y más veces. No es BM25; la tabla la nombra "léxica (FTS)" para no atribuirle lo que no es.
 - Pata densa: distancia coseno exacta sobre `moment.embedding`. Sin índice aproximado: con menos de 10.000 filas el recorrido completo es exacto y tarda milisegundos. Se añade un índice HNSW cuando una tabla pase de 50.000 filas, no antes.
 - Pata de texto de diapositiva: texto completo sobre `slide.tsv`, proyectado a los momentos de esa diapositiva.
 - Fusión: Reciprocal Rank Fusion con k = 60, 50 candidatos por pata.

@@ -418,7 +418,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
   - [x] Con `p_video_id`, solo devuelve momentos de ese video; con un corpus distinto, ninguno.
   - [x] Con las dos patas desactivadas devuelve cero filas, no un error.
   - [x] `p_qvec` nulo con la pata densa activa equivale a desactivarla.
-  - [x] La consulta léxica se construye con `websearch_to_tsquery('spanish', p_query)`, sin concatenar texto.
+  - [x] La consulta léxica se construye con `websearch_to_tsquery('spanish', p_query)`, sin concatenar texto. Sustituido después por `db/migrations/0004_lexical_any_term.sql`: los lexemas de `to_tsvector('spanish', p_query)` unidos con OR, también sin concatenar texto en SQL (fila de T-018, 2026-12-21, en `docs/open-questions.md`).
 - **Verificar:** `docker compose up -d --wait db && uv run clipcite db migrate && uv run pytest -m integration py/tests/db/test_search_moments.py`
 - **Fuera de alcance:** índice vectorial aproximado, pata de imagen.
 - **Riesgo → mitigación:** empates en la fusión que hacen el orden inestable → desempate explícito por `moment_id`; la prueba ejecuta la consulta dos veces y compara.
@@ -524,7 +524,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 - **Implementa:** FR-23, FR-24
 - **Depende de:** T-023
 - **Leer primero:** docs/architecture.md#9-costo · docs/security-baseline.md#4-casos-de-abuso (AB-1)
-- **Tocar solo:** db/migrations/0004_ops.sql, api/src/budget/pricing.ts, api/src/budget/quota.ts, api/src/budget/budget.ts, api/src/budget/trace.ts, api/src/routes/ask.ts, api/openapi.yaml, api/test/pricing.test.ts, api/test/integration/budget.int.test.ts, scripts/check_pricing_age.py
+- **Tocar solo:** db/migrations/0005_ops.sql, api/src/budget/pricing.ts, api/src/budget/quota.ts, api/src/budget/budget.ts, api/src/budget/trace.ts, api/src/routes/ask.ts, api/openapi.yaml, api/test/pricing.test.ts, api/test/integration/budget.int.test.ts, scripts/check_pricing_age.py
 - **No tocar:** api/src/answer/**, api/src/retrieval/**, web/**
 - **Interfaces:**
   - *Produce:* tablas `query_trace`, `usage_daily`, `rate_bucket`; `PRICES: Record<string, {inPerM: number, outPerM: number, checkedOn: string, source: string}>`; `costUsd(model: string, tokensIn: number, tokensOut: number): number`; `checkQuota(db, ipHash: string): Promise<{allowed: boolean, retryAfterS: number}>` (20 por día); `checkBudget(db): Promise<{allowGeneration: boolean}>` (300 respuestas redactadas o 0,50 USD por día); `recordTrace(db, trace: Trace): Promise<void>`; `ipHash(ip: string, day: string, salt: string): string`.
@@ -658,7 +658,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 - **Implementa:** FR-3, FR-9 · **Decisión:** ADR-0005
 - **Depende de:** T-030
 - **Leer primero:** docs/adr/ADR-0005-recuperacion-visual.md · docs/architecture.md#6-recuperación-y-respuesta
-- **Tocar solo:** db/migrations/0005_slide_text.sql, py/tests/db/test_search_slide_text.py, evals/variants.yaml, py/clipcite/evals/ocr_eval.py, py/tests/evals/test_ocr_eval.py, docs/eval/visual.md
+- **Tocar solo:** db/migrations/0006_slide_text.sql, py/tests/db/test_search_slide_text.py, evals/variants.yaml, py/clipcite/evals/ocr_eval.py, py/tests/evals/test_ocr_eval.py, docs/eval/visual.md
 - **No tocar:** api/src/answer/**, py/clipcite/align/**
 - **Interfaces:**
   - *Produce:* columna generada `slide.tsv`; nueva versión de `search_moments` con la misma firma en la que `p_use_slide_text = true` añade una tercera lista ordenada: texto completo sobre `slide.tsv`, proyectado a los momentos de esa diapositiva; variante `hybrid+ocr`; `char_error_rate(pred: str, gold: str) -> float`; subcomando `clipcite-eval ocr --gold evals/golden/ocr`.
@@ -674,7 +674,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 - **Implementa:** FR-9 · **Decisión:** ADR-0005
 - **Depende de:** T-031
 - **Leer primero:** docs/adr/ADR-0005-recuperacion-visual.md · docs/open-questions.md (Q-6)
-- **Tocar solo:** db/migrations/0006_slide_embedding.sql, py/clipcite/providers/image_embedder.py, py/clipcite/providers/models.toml, py/clipcite/index/embed_slides.py, py/clipcite/evals/lab.py, py/clipcite/cli.py, py/tests/index/test_embed_slides.py, py/tests/providers/test_image_embedder_gpu.py, evals/variants.yaml, docs/eval/visual.md, docs/open-questions.md, pyproject.toml, uv.lock
+- **Tocar solo:** db/migrations/0007_slide_embedding.sql, py/clipcite/providers/image_embedder.py, py/clipcite/providers/models.toml, py/clipcite/index/embed_slides.py, py/clipcite/evals/lab.py, py/clipcite/cli.py, py/tests/index/test_embed_slides.py, py/tests/providers/test_image_embedder_gpu.py, evals/variants.yaml, docs/eval/visual.md, docs/open-questions.md, pyproject.toml, uv.lock
 - **No tocar:** api/**, db/migrations/0003_search_moments.sql
 - **Interfaces:**
   - *Consume:* `get_embedder`, registro de proveedores.
@@ -714,7 +714,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 - **Implementa:** FR-15 · **Decisión:** ADR-0004
 - **Depende de:** T-030
 - **Leer primero:** docs/prd.md (FR-15, madrigueras) · docs/security-baseline.md#7-funciones-con-modelos-de-lenguaje
-- **Tocar solo:** db/migrations/0007_concepts.sql, evals/prompts/concepts.v1.md, py/clipcite/graph/__init__.py, py/clipcite/graph/schema.py, py/clipcite/graph/extract.py, py/clipcite/graph/merge.py, py/clipcite/graph/load.py, py/clipcite/cli.py, py/tests/graph/test_schema.py, py/tests/graph/test_merge.py, py/tests/graph/test_load.py
+- **Tocar solo:** db/migrations/0008_concepts.sql, evals/prompts/concepts.v1.md, py/clipcite/graph/__init__.py, py/clipcite/graph/schema.py, py/clipcite/graph/extract.py, py/clipcite/graph/merge.py, py/clipcite/graph/load.py, py/clipcite/cli.py, py/tests/graph/test_schema.py, py/tests/graph/test_merge.py, py/tests/graph/test_load.py
 - **No tocar:** api/**, py/clipcite/align/**
 - **Interfaces:**
   - *Consume:* `get_generator`, tablas `moment` y `video`.
@@ -771,7 +771,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 - **Implementa:** FR-17, FR-21 · **Decisión:** ADR-0006
 - **Depende de:** T-030
 - **Leer primero:** docs/adr/ADR-0006-perfiles-seudonimos.md · docs/security-baseline.md#4-casos-de-abuso (AB-3)
-- **Tocar solo:** db/migrations/0008_students.sql, api/openapi.yaml, api/src/tutor/students.ts, api/src/tutor/auth.ts, api/src/routes/students.ts, api/src/routes/ask.ts, api/src/index.ts, api/test/auth.test.ts, api/test/integration/students.int.test.ts, api/test/openapiNoStudentId.test.ts, web/src/profile.ts, web/src/components/ProfileMenu.tsx, web/src/i18n/es.ts
+- **Tocar solo:** db/migrations/0009_students.sql, api/openapi.yaml, api/src/tutor/students.ts, api/src/tutor/auth.ts, api/src/routes/students.ts, api/src/routes/ask.ts, api/src/index.ts, api/test/auth.test.ts, api/test/integration/students.int.test.ts, api/test/openapiNoStudentId.test.ts, web/src/profile.ts, web/src/components/ProfileMenu.tsx, web/src/i18n/es.ts
 - **No tocar:** api/src/answer/**, api/src/retrieval/**
 - **Interfaces:**
   - *Produce:* tablas `student(id uuid, token_hash text unique, created_at, last_seen_at)` y `student_event(id, student_id, kind, concept_id, correct, payload, created_at)`; `POST /v1/students` → 201 `{token}`; `DELETE /v1/students/me` → 204; `requireStudent(req, db): Promise<Student>` que resuelve el perfil a partir de `Authorization: Bearer`; `recordEvent(db, studentId, event): Promise<void>`. `POST /v1/ask` registra un evento `question` cuando llega con credencial válida.
@@ -789,7 +789,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 - **Implementa:** FR-18 · **Decisión:** ADR-0006
 - **Depende de:** T-034, T-037
 - **Leer primero:** docs/prd.md (FR-18) · docs/security-baseline.md#4-casos-de-abuso (AB-7) · docs/architecture.md#7-api (Idempotencia)
-- **Tocar solo:** db/migrations/0009_quizzes.sql, evals/prompts/quiz_item.v1.md, py/clipcite/quiz/__init__.py, py/clipcite/quiz/generate.py, py/clipcite/quiz/verify.py, py/clipcite/cli.py, py/tests/quiz/test_verify.py, api/openapi.yaml, api/src/tutor/quizzes.ts, api/src/tutor/idempotency.ts, api/src/routes/quizzes.ts, api/src/index.ts, api/test/integration/quizzes.int.test.ts
+- **Tocar solo:** db/migrations/0010_quizzes.sql, evals/prompts/quiz_item.v1.md, py/clipcite/quiz/__init__.py, py/clipcite/quiz/generate.py, py/clipcite/quiz/verify.py, py/clipcite/cli.py, py/tests/quiz/test_verify.py, api/openapi.yaml, api/src/tutor/quizzes.ts, api/src/tutor/idempotency.ts, api/src/routes/quizzes.ts, api/src/index.ts, api/test/integration/quizzes.int.test.ts
 - **No tocar:** api/src/answer/**, py/clipcite/graph/**
 - **Interfaces:**
   - *Consume:* tablas `concept`, `concept_mention`, `moment`; `requireStudent`, `recordEvent`.

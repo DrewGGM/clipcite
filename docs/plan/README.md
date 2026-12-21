@@ -99,7 +99,7 @@ Pasada de solo lectura sobre `docs/prd.md`, `docs/architecture.md`, las ADR y `t
 | C-5 | Ambigüedad | BAJA | T-004, último punto de "Hecho cuando" | Pide que la decisión de Q-4 quede escrita "por el propio cambio que la resuelve en una tarea aparte", pero T-004 no puede tocar `docs/**`; quien la escribe es T-008 | Quitar ese punto de T-004; T-008 ya lo cubre | Resuelto en T-008: la decisión de Q-4 está escrita en `docs/open-questions.md`. El punto sigue en el bloque de T-004 porque esa tarea ya está cerrada y T-008 no puede editarlo |
 | C-6 | Cobertura | MEDIA | `docs/security-baseline.md` TH-20, AR-4; Q-8 | La retención de preguntas por el proveedor de inferencia vence "antes de abrir el demo", pero ninguna tarea la verifica. T-021 es la primera que envía la pregunta a un proveedor | Añadir a T-025 (aviso de privacidad) un punto: Q-8 resuelta y su resultado reflejado en el aviso | Abierto |
 | C-7 | Inconsistencia | BAJA | ADR-0005 (notas); T-032 | La ADR pide embeddings de imagen "en una tabla aparte por modelo"; T-032 define una sola tabla `slide_embedding(slide_id, model, embedding vector)` con columna de modelo y dimensión sin fijar | Aclarar en T-032 si es una tabla por modelo o una tabla con columna `model` y dimensión fija por modelo | Abierto |
-| C-8 | Cobertura | BAJA | Sección 4 de este archivo; T-024 | Las consultas de operación dependen de columnas que crea `0004_ops.sql` (T-024), pero T-024 no puede tocar este archivo | Añadir `docs/plan/README.md` a "Tocar solo" de T-024 | Abierto |
+| C-8 | Cobertura | BAJA | Sección 4 de este archivo; T-024 | Las consultas de operación dependen de columnas que crea `0005_ops.sql` (T-024), pero T-024 no puede tocar este archivo | Añadir `docs/plan/README.md` a "Tocar solo" de T-024 | Abierto |
 
 **Cobertura.** 25 de 25 requisitos funcionales tienen al menos una tarea. 43 de 43 tareas citan un FR; 27 citan además una ADR. Ninguna tarea contradice una ADR aceptada salvo C-2 y, en menor grado, C-7. T-004 consulta texto completo directamente sobre `moment.tsv` fuera de `search_moments`; es una desviación declarada y temporal que T-018 reemplaza.
 
@@ -107,7 +107,7 @@ Pasada de solo lectura sobre `docs/prd.md`, `docs/architecture.md`, las ADR y `t
 
 ## 4. Consultas de operación
 
-Sustituyen al panel. Se ejecutan contra la base alojada con un cliente de PostgreSQL. Los nombres de columna son los previstos para `db/migrations/0004_ops.sql` (T-024): `query_trace(created_at timestamptz, variant text, stage_ms jsonb, tokens_in int, tokens_out int, cost_usd numeric, degraded boolean, abstained boolean)` y `usage_daily(day date, queries int, drafted int, cost_usd numeric)`. [SUPUESTO: si la migración los nombra distinto, estas consultas se corrigen en la misma tarea; ver C-8.]
+Sustituyen al panel. Se ejecutan contra la base alojada con un cliente de PostgreSQL. Los nombres de columna son los previstos para `db/migrations/0005_ops.sql` (T-024): `query_trace(created_at timestamptz, variant text, stage_ms jsonb, tokens_in int, tokens_out int, cost_usd numeric, degraded boolean, abstained boolean)` y `usage_daily(day date, queries int, drafted int, cost_usd numeric)`. [SUPUESTO: si la migración los nombra distinto, estas consultas se corrigen en la misma tarea; ver C-8.]
 
 **Latencia por etapa, últimos 7 días (p50 y p95).**
 

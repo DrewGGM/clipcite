@@ -161,7 +161,48 @@ def test_the_slide_text_flag_changes_nothing_until_its_leg_exists(search_dsn: st
     assert _search(search_dsn, (True, True, True)) == _search(search_dsn)
 
 
-def test_the_query_is_parsed_by_websearch_to_tsquery_never_spliced_into_sql(
+def test_a_moment_with_any_of_the_query_terms_is_found(search_dsn: str) -> None:
+    # A question in a student's words rarely has all its terms in one moment (T-015 pilot).
+    question = "¿Qué clave primaria sirve en fotosíntesis?"
+    rows = _search(search_dsn, (True, False, False), query=question)
+    assert _order(rows) == ["m1", "m2", "m3"]
+
+
+def test_a_moment_with_more_of_the_terms_ranks_first(index_dsn: str) -> None:
+    texts = ["clave", "clave clave clave clave clave clave clave clave", "clave primaria"]
+    moments = [{"key": text, "video": "v1", "text": text, "vector": None} for text in texts]
+    with psycopg.connect(index_dsn) as conn:
+        _insert(conn, "search", moments)
+    assert _lexical_texts(index_dsn, "clave primaria") == [texts[2], texts[1], texts[0]]
+
+
+@pytest.mark.parametrize("url", ["http://x.com/p!q&r|s", "http://x.com/a:b", "http://x.com/a'b\\c"])
+def test_a_lexeme_with_tsquery_operators_is_matched_literally(index_dsn: str, url: str) -> None:
+    moments = [
+        {"key": "url", "video": "v1", "text": f"la guía está en {url}", "vector": None},
+        {"key": "otro", "video": "v1", "text": "la guía está en papel", "vector": None},
+    ]
+    with psycopg.connect(index_dsn) as conn:
+        _insert(conn, "search", moments)
+    assert _lexical_texts(index_dsn, url) == [moments[0]["text"]]
+
+
+def _lexical_texts(dsn: str, query: str) -> list[str]:
+    with psycopg.connect(dsn) as conn:
+        rows = conn.execute(
+            "SELECT m.text FROM search_moments('search', %s, NULL, 10, true, false, false) s"
+            " JOIN moment m ON m.id = s.moment_id ORDER BY s.rrf_score DESC, s.moment_id",
+            (query,),
+        ).fetchall()
+    return [text for (text,) in rows]
+
+
+def test_a_query_of_stop_words_only_finds_nothing(search_dsn: str) -> None:
+    assert _search(search_dsn, (True, False, False), query="¿de qué y para qué?") == []
+    assert _search(search_dsn, (True, False, False), query="") == []
+
+
+def test_the_query_is_parsed_into_lexemes_never_spliced_into_sql(
     search_dsn: str,
 ) -> None:
     with psycopg.connect(search_dsn) as conn:
@@ -171,7 +212,7 @@ def test_the_query_is_parsed_by_websearch_to_tsquery_never_spliced_into_sql(
         ).fetchall()
     # A plain SQL function cannot build and run a statement, and the query text is used once.
     assert language == "sql"
-    assert source.count("p_query") == source.count("websearch_to_tsquery('spanish', p_query)") == 1
+    assert source.count("p_query") == source.count("to_tsvector('spanish', p_query)") == 1
     hostile = 'clave\'); DROP TABLE moment; -- "primaria" OR -'
     _search(search_dsn, (True, False, False), query=hostile)
     with psycopg.connect(search_dsn) as conn:
