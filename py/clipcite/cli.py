@@ -20,6 +20,7 @@ from PIL import Image
 
 from clipcite.align import boundaries, moments
 from clipcite.corpus.manifest import check_manifest
+from clipcite.corpus.visibility import CorpusNotFoundError, PrivateCorpusError
 from clipcite.db.migrate import apply_migrations
 from clipcite.index.bundle import (
     SLUG,
@@ -29,6 +30,7 @@ from clipcite.index.bundle import (
     VideoMeta,
     read_bundle,
 )
+from clipcite.index.export import export_corpus
 from clipcite.index.load import load_video
 from clipcite.ingest import bundle_writer
 from clipcite.ingest.asr import ASR_VERSION, Segment, Word, transcribe, write_transcript
@@ -106,6 +108,20 @@ def _corpus_check(args: argparse.Namespace) -> int:
     if problems:
         return 1
     sys.stdout.write(f"{args.manifest}: every entry passes the license gate\n")
+    return 0
+
+
+def _export(args: argparse.Namespace) -> int:
+    dsn = os.environ.get("CLIPCITE_DSN")
+    if not dsn:
+        sys.stderr.write("clipcite: CLIPCITE_DSN is not set; export it from .env\n")
+        return 2
+    try:
+        export_corpus(dsn, args.corpus, args.out)
+    except (PrivateCorpusError, CorpusNotFoundError, NotImplementedError) as error:
+        sys.stderr.write(f"clipcite: export refused: {error}\n")
+        return 1
+    sys.stdout.write(f"exported corpus {args.corpus} to {args.out}\n")
     return 0
 
 
@@ -330,6 +346,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     load = index_commands.add_parser("load", help="load a video bundle, replacing earlier loads")
     load.add_argument("bundle_dir", type=Path, help="directory with video.json, slides.json, ...")
     load.set_defaults(run=_load)
+    export = commands.add_parser("export", help="dump a public corpus for the hosted database")
+    export.add_argument("--corpus", required=True, help="corpus slug; a private one is refused")
+    export.add_argument("--out", required=True, type=Path, help="file to write")
+    export.set_defaults(run=_export)
     corpus_commands = commands.add_parser("corpus", help="check corpus manifests").add_subparsers(
         dest="corpus_command", required=True
     )

@@ -49,7 +49,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 *Punto de control: `docs/eval/piloto.md` dice "pasa" o "no pasa" contra los umbrales de E1. Si no pasa, se aplica la reserva de la ADR-0001 antes de seguir.*
 
 ### M2 — Fundaciones (bloquean todas las historias)
-- [ ] T-016 Frontera del corpus privado
+- [x] T-016 Frontera del corpus privado
 - [ ] T-017 Embeddings de texto detrás de `Embedder`
 - [ ] T-018 Función SQL `search_moments`
 - [x] T-019 Métricas y validador del conjunto dorado

@@ -1,0 +1,16 @@
+# Hooks run by `pre-commit` before every commit; install them once per clone with
+# `uv run pre-commit install`.
+# `install` sets up only these hook types: without the line, only pre-commit.
+default_install_hook_types: [pre-commit, pre-merge-commit]
+repos:
+  - repo: local
+    hooks:
+      # ADR-0004: no media, transcript, dump or private data reaches a commit. The script
+      # reads the index (`git ls-files`), so it sees what is staged and needs no file list.
+      - id: check-no-media
+        name: no media, transcripts, dumps or private data
+        entry: uv run python scripts/check_no_media.py
+        language: system
+        stages: [pre-commit, pre-merge-commit]
+        always_run: true
+        pass_filenames: false
