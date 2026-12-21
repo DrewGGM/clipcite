@@ -43,7 +43,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 - [x] T-011 Constructor de momentos
 - [x] T-012 Texto y fotograma clave de cada diapositiva
 - [x] T-013 Manifiesto del corpus público y compuerta de licencias
-- [ ] T-014 Herramienta de etiquetado
+- [x] T-014 Herramienta de etiquetado
 - [ ] T-015 Piloto de alineación con veredicto `datos`
 
 *Punto de control: `docs/eval/piloto.md` dice "pasa" o "no pasa" contra los umbrales de E1. Si no pasa, se aplica la reserva de la ADR-0001 antes de seguir.*

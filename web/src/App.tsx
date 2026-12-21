@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import { ask, type CitedMoment } from "./api";
 import { AskForm } from "./components/AskForm";
@@ -9,6 +9,13 @@ import { es } from "./i18n/es";
 // The only corpus loaded until the public one exists (T-013); T-025 adds the scope filter.
 const CORPUS = "mini";
 
+// The labeling tool exists only in a build with VITE_ENABLE_LABEL=1: otherwise the condition is
+// a constant false and the bundler drops the page and its chunk.
+const LabelPage =
+  import.meta.env.VITE_ENABLE_LABEL === "1"
+    ? lazy(() => import("./label/LabelPage").then((page) => ({ default: page.LabelPage })))
+    : null;
+
 type Result =
   | { state: "idle" }
   | { state: "pending" }
@@ -16,6 +23,17 @@ type Result =
   | { state: "failed" };
 
 export function App() {
+  if (LabelPage !== null && window.location.pathname === "/label") {
+    return (
+      <Suspense>
+        <LabelPage />
+      </Suspense>
+    );
+  }
+  return <AskPage />;
+}
+
+function AskPage() {
   const [result, setResult] = useState<Result>({ state: "idle" });
   const [position, setPosition] = useState<PlayerPosition | null>(null);
 
