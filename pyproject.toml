@@ -22,9 +22,11 @@ clipcite-eval = "clipcite.evals.cli:main"
 dev = [
     "hypothesis==6.170.14",
     "import-linter==2.16",
+    "mutmut==3.10.0",
     "mypy==2.4.1",
     "pip-audit==2.10.1",
     "pytest==9.2.0",
+    "pytest-cov==7.1.0",
     "ruff==0.17.5",
     "types-pyyaml==6.0.12.20261030",
 ]

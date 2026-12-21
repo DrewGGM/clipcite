@@ -15,6 +15,17 @@ from urllib.parse import urlsplit
 import yaml
 
 from clipcite.evals.client import Service, ServiceError
+from clipcite.evals.golden import (
+    LOCK_NAME,
+    GoldenError,
+    GoldenItem,
+    bundle_durations,
+    check_items,
+    check_splits,
+    freeze_splits,
+    manifest_durations,
+    parse_golden,
+)
 from clipcite.evals.metrics import Span, is_hit, recall_at_k
 from clipcite.evals.report import VariantResult, markdown_report, summary_line
 
@@ -137,6 +148,62 @@ def _run(args: argparse.Namespace, argv: Sequence[str]) -> int:
     return 0
 
 
+def _check_file(path: Path, bundles: Path | None) -> tuple[list[GoldenItem], list[str]]:
+    """Schema and cross-line problems of a golden set; the lock is checked by the caller."""
+    items, problems = parse_golden(path)
+    corpora = sorted({item.corpus for item in items})
+    if bundles is not None and len(corpora) > 1:
+        problems.append(f"--bundles holds the videos of one corpus, and the file has {corpora}")
+    durations: dict[tuple[str, str], float] = {}
+    for corpus in corpora:
+        videos = {item.video for item in items if item.corpus == corpus}
+        source = bundles if bundles is not None else Path("corpora") / corpus / "manifest.yaml"
+        try:
+            if bundles is not None:
+                durations |= bundle_durations(bundles, corpus, videos)
+            else:
+                durations |= manifest_durations(source, corpus)
+        except (OSError, yaml.YAMLError, KeyError, TypeError, ValueError) as error:
+            hint = "" if bundles is not None else "; pass --bundles for a corpus without a manifest"
+            problems.append(
+                f"corpus {corpus}: cannot read the durations of {source} ({error!r}){hint}"
+            )
+    return items, problems + check_items(items, durations)
+
+
+def _validate(args: argparse.Namespace) -> int:
+    items, problems = _check_file(args.file, args.bundles)
+    lock = args.file.parent / LOCK_NAME
+    if lock.exists():
+        try:
+            check_splits(items, lock)
+        except GoldenError as error:
+            problems += error.problems
+    if args.min_count is not None and len(items) < args.min_count:
+        problems.append(f"{len(items)} valid questions, fewer than {args.min_count}")
+    return _report_problems(args.file, problems, f"{len(items)} valid questions")
+
+
+def _freeze(args: argparse.Namespace) -> int:
+    items, problems = _check_file(args.file, args.bundles)
+    lock = args.file.parent / LOCK_NAME
+    if not problems:
+        try:
+            freeze_splits(items, lock)
+        except GoldenError as error:
+            problems = error.problems
+    return _report_problems(args.file, problems, f"splits of {len(items)} questions in {lock}")
+
+
+def _report_problems(path: Path, problems: list[str], success: str) -> int:
+    for problem in problems:
+        sys.stderr.write(f"clipcite-eval: {path}: {problem}\n")
+    if problems:
+        return 1
+    sys.stdout.write(f"{path}: {success}\n")
+    return 0
+
+
 def _target(value: str) -> str:
     url = urlsplit(value)
     if url.scheme not in {"http", "https"} or not url.netloc:
@@ -166,8 +233,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     run.add_argument("--report", type=Path, help="write a Markdown table, one row per variant")
     run.add_argument("--gate", action="store_true", help="exit 1 if a variant misses the gate")
+    validate = commands.add_parser("validate", help="check a golden set and its frozen splits")
+    validate.add_argument("--min-count", type=int, help="fail with fewer valid questions")
+    freeze = commands.add_parser(
+        "freeze-splits", help=f"write the split of each class to {LOCK_NAME}"
+    )
+    for command in (validate, freeze):
+        command.add_argument("file", type=Path, help="golden set, one JSON question per line")
+        command.add_argument(
+            "--bundles",
+            type=Path,
+            help="read durations from <dir>/<video>/video.json, not corpora/<corpus>/manifest.yaml",
+        )
     args = parser.parse_args(argv)
     try:
+        if args.command == "validate":
+            return _validate(args)
+        if args.command == "freeze-splits":
+            return _freeze(args)
         return _run(args, argv)
     except (SuiteError, ServiceError, ValueError, OSError) as error:
         sys.stderr.write(f"clipcite-eval: {error}\n")

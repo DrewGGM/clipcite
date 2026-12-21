@@ -52,7 +52,7 @@ Los comandos están escritos para una consola POSIX (Git Bash en Windows). Tama�
 - [ ] T-016 Frontera del corpus privado
 - [ ] T-017 Embeddings de texto detrás de `Embedder`
 - [ ] T-018 Función SQL `search_moments`
-- [ ] T-019 Métricas y validador del conjunto dorado
+- [x] T-019 Métricas y validador del conjunto dorado
 - [ ] T-020 Conjunto dorado público v1 `datos`
 
 *Ninguna tarea de M3 en adelante empieza antes de cerrar M2.*
